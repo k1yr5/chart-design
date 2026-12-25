@@ -7,7 +7,7 @@ Thanks for being here. This repo is small on purpose and has strong opinions. Th
 You need Node 23+ (or Bun) and, for screenshots, Chrome or Edge. There is nothing to install:
 
 ```bash
-node --test tests/                 # the test suite
+node --test tests/chartpick.test.ts     # the test suite
 node tools/shoot-all.mjs           # render every template to docs/screenshots/
 node tools/shoot-all.mjs bar line  # only templates whose name contains bar or line
 node tools/shoot.mjs docs/hero.html docs/hero.png --width 1600 --height 400
@@ -34,7 +34,7 @@ node tools/shoot.mjs docs/hero.html docs/hero.png --width 1600 --height 400
    - `skills/chart-design/SKILL.md` → template map
    - `README.md` → the grouped list
 6. Add a chooser test in `tests/chartpick.test.ts` that reaches the new template (a small inline CSV is enough), plus any `chartpick` rule that recommends it.
-7. Run `node --test tests/` and `node tools/shoot-all.mjs <name>`. Commit `docs/screenshots/<name>.png` with the template.
+7. Run `node --test tests/chartpick.test.ts` and `node tools/shoot-all.mjs <name>`. Commit `docs/screenshots/<name>.png` with the template.
 
 The template count in `tests/chartpick.test.ts` and in `docs/gallery.html` / `README.md` is deliberate — bump it when you add one.
 

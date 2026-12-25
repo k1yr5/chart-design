@@ -6,7 +6,7 @@
   "description": "Editorial data charts for coding agents: 25 self-contained HTML + SVG templates, a chart chooser, and a house style.",
   "license": "MIT",
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test tests/chartpick.test.ts",
     "shots": "node tools/shoot-all.mjs",
     "pick": "node skills/chart-design/scripts/chartpick.ts"
   },
