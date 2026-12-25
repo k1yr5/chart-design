@@ -1,0 +1,5 @@
+{
+  "type": "module",
+  "private": true,
+  "description": "Lets Node run chartpick.ts as an ES module without a warning, wherever this skill folder ends up."
+}

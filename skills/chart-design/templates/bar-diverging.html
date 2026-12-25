@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diverging bars · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Diverging bars: values above and below zero (growth, net change,
+//  surplus/deficit). Keep the rows sorted from most positive to most negative.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Jobs · Illustrative',
+  title: 'Warehouses and hospitals added jobs. Office admin never recovered.',
+  dek: 'Change in employment by sector, 2020–2026, per cent. Green bars are sectors that grew; red bars are still below their 2020 level.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  data: [
+    { label: 'Warehousing', value: 31 },
+    { label: 'Healthcare', value: 22 },
+    { label: 'Hospitality', value: 15 },
+    { label: 'Construction', value: 9 },
+    { label: 'Utilities', value: 4 },
+    { label: 'Manufacturing', value: -4 },
+    { label: 'Retail', value: -6 },
+    { label: 'Information', value: -9 },
+    { label: 'Office admin', value: -14 },
+  ],
+  unit: '%',
+};
+
+const H = 470;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+// Bar growing from `side` ("left" or "right") with a rounded far end.
+function divBarPath(xEdge, top, w, h, side, r = 2.5) {
+  const rr = Math.min(r, w, h / 2);
+  if (side === 'right') {
+    return `M${xEdge},${top} H${xEdge + w - rr} Q${xEdge + w},${top} ${xEdge + w},${top + rr} V${top + h - rr} Q${xEdge + w},${top + h} ${xEdge + w - rr},${top + h} H${xEdge} Z`;
+  }
+  return `M${xEdge},${top} H${xEdge - w + rr} Q${xEdge - w},${top} ${xEdge - w},${top + rr} V${top + h - rr} Q${xEdge - w},${top + h} ${xEdge - w + rr},${top + h} H${xEdge} Z`;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const labelRight = 152;   // sector names end here
+const padTop = 14;
+const bottom = 10;
+const rows = SPEC.data.length;
+const rowH = (H - padTop - bottom) / rows;
+const barH = Math.min(23, rowH * 0.55);
+const minVal = Math.min(...SPEC.data.map((d) => d.value), 0);
+const maxVal = Math.max(...SPEC.data.map((d) => d.value), 0);
+
+// Pick where zero sits so both sides keep room for their value labels.
+// 46 is about the width of "+31%" in 13.5px bold; 16 is the gap to the names.
+const valRoom = 48;
+const longestNeg = Math.abs(minVal);
+const pxPerUnit = Math.min(
+  (W - labelRight - 16 - valRoom * 2 - 14) / Math.max(maxVal + longestNeg, 1e-9),
+  17
+);
+const zeroX = labelRight + 16 + valRoom + longestNeg * pxPerUnit;
+
+el('line', { x1: zeroX, x2: zeroX, y1: padTop, y2: H - bottom, stroke: T.axis, 'stroke-width': 1.5 });
+
+SPEC.data.forEach((d, i) => {
+  const cy = padTop + rowH * (i + 0.5);
+  const pos = d.value >= 0;
+  const w = Math.max(1.5, Math.abs(d.value) * pxPerUnit);
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  const sign = pos ? '+' : '−';
+  tip.textContent = `${d.label}: ${sign}${Math.abs(d.value)}${SPEC.unit}`;
+
+  txt(labelRight, cy + 4.5, d.label, {
+    'text-anchor': 'end', 'font-size': 13.5, fill: T.ink,
+  }, g);
+  el('path', {
+    d: pos ? divBarPath(zeroX, cy - barH / 2, w, barH, 'right') : divBarPath(zeroX, cy - barH / 2, w, barH, 'left'),
+    fill: pos ? T.up : T.down,
+  }, g);
+  const valueStr = `${sign}${Math.abs(d.value)}${SPEC.unit}`;
+  if (pos) txt(zeroX + w + 9, cy + 4.5, valueStr, { 'font-size': 13.5, 'font-weight': 700, fill: T.ink }, g);
+  else txt(zeroX - w - 9, cy + 4.5, valueStr, { 'text-anchor': 'end', 'font-size': 13.5, 'font-weight': 700, fill: T.ink }, g);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Line chart · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. One line, one story. `values` runs in order from `start` (a
+//  [year, quarter] or [year, month]). Keep one clear takeaway in the title.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Remote work · Illustrative',
+  title: 'The remote-work boom has quietly faded',
+  dek: 'Share of new software job postings that mention remote work, quarterly, 2019 to 2026. After peaking near 27% in 2021, it has settled around 11%.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  start: [2019, 1],
+  values: [
+    8.2, 8.4, 8.1, 8.6,
+    12.0, 21.5, 23.8, 23.2,
+    24.9, 26.4, 27.1, 26.2,
+    25.4, 24.1, 22.6, 20.4,
+    18.9, 17.4, 16.2, 15.1,
+    14.3, 13.6, 13.1, 12.6,
+    12.2, 11.8, 11.5, 11.3,
+    11.1, 11.0, 11.2,
+  ],
+  unit: '%',
+  refLine: { value: 8.3, label: '2019 level' },
+  peakNote: 'Peak',
+  digits: 1,
+};
+
+const H = 440;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+function niceScale(max, count = 3) {
+  if (max <= 0) return { max: 1, ticks: [0, 1] };
+  const raw = max / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const top = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  return { max: top, ticks };
+}
+
+// "2019 Q3" from a start pair and an index.
+function periodLabel(start, i) {
+  const t = start[1] - 1 + i;
+  return `${start[0] + Math.floor(t / 4)} Q${(t % 4) + 1}`;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const m = { l: 50, r: 86, t: 36, b: 42 };
+const plotW = W - m.l - m.r;
+const plotH = H - m.t - m.b;
+const vals = SPEC.values;
+const n = vals.length;
+const x = (i) => m.l + (i / (n - 1)) * plotW;
+
+const { max, ticks } = niceScale(Math.max(...vals), 3);
+const base = H - m.b;
+const y = (v) => base - (v / max) * plotH;
+
+// grid + y labels
+for (const t of ticks) {
+  if (t !== 0) el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: T.grid, 'stroke-width': 1 });
+  txt(m.l - 10, y(t) + 4, t + SPEC.unit, { 'text-anchor': 'end', 'font-size': 12, fill: T.muted });
+}
+el('line', { x1: m.l, x2: W - m.r, y1: base, y2: base, stroke: T.axis, 'stroke-width': 1 });
+
+// x labels: one per year, placed at that year's first quarter
+const startYear = SPEC.start[0];
+const lastYear = startYear + Math.floor((SPEC.start[1] - 1 + n - 1) / 4);
+for (let year = startYear; year <= lastYear; year++) {
+  const i = (year - startYear) * 4 - (SPEC.start[1] - 1);
+  if (i < 0 || i >= n) continue;
+  txt(x(i), base + 26, String(year), { 'text-anchor': 'middle', 'font-size': 12, fill: T.muted });
+}
+
+// pre-pandemic reference line, if the spec asks for one
+if (SPEC.refLine) {
+  const ry = y(SPEC.refLine.value);
+  el('line', { x1: m.l, x2: W - m.r, y1: ry, y2: ry, stroke: T.axis, 'stroke-width': 1.2, 'stroke-dasharray': '3 5' });
+  txt(W - m.r - 4, ry - 8, `${SPEC.refLine.label} ${SPEC.refLine.value.toFixed(SPEC.digits)}${SPEC.unit}`, {
+    'text-anchor': 'end', 'font-size': 11.5, fill: T.muted,
+  });
+}
+
+// the line itself
+const linePath = vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
+el('path', { d: linePath, fill: 'none', stroke: T.accent, 'stroke-width': 2.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+
+// peak: a dot and a short note above it
+let peak = 0;
+for (let i = 1; i < n; i++) if (vals[i] > vals[peak]) peak = i;
+el('circle', { cx: x(peak), cy: y(vals[peak]), r: 4.2, fill: T.ink, stroke: T.bg, 'stroke-width': 2 });
+txt(x(peak), y(vals[peak]) - 16, `${SPEC.peakNote}: ${vals[peak].toFixed(SPEC.digits)}${SPEC.unit} · ${periodLabel(SPEC.start, peak)}`, {
+  'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: T.ink,
+});
+
+// end: dot + the number the reader should leave with
+const last = n - 1;
+el('circle', { cx: x(last), cy: y(vals[last]), r: 4.4, fill: T.accent, stroke: T.bg, 'stroke-width': 2 });
+txt(x(last) + 12, y(vals[last]) + 2, `${vals[last].toFixed(SPEC.digits)}${SPEC.unit}`, { 'font-size': 17, 'font-weight': 700, fill: T.ink });
+txt(x(last) + 12, y(vals[last]) + 19, periodLabel(SPEC.start, last), { 'font-size': 11.5, fill: T.muted });
+
+// invisible hit targets so every quarter answers on hover
+vals.forEach((v, i) => {
+  const hit = el('circle', { cx: x(i), cy: y(v), r: 10, fill: 'transparent' });
+  const tip = el('title', {}, hit);
+  tip.textContent = `${periodLabel(SPEC.start, i)}: ${v.toFixed(SPEC.digits)}${SPEC.unit}`;
+});
+</script>
+</body>
+</html>

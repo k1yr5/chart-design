@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Regional Sales Performance Overview</title>
+<!-- This is the "before": the kind of chart a coding agent ships when nobody
+     stops it. Committed on purpose so the README's before/after hero can be
+     regenerated with `node tools/shoot-all.mjs before after`. Do not copy
+     anything from this file into real work. -->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #ffffff; color: #212529;
+    font-family: Arial, Helvetica, sans-serif;
+  }
+  .page { max-width: 900px; margin: 0 auto; padding: 28px 28px 22px; }
+  .banner {
+    background: linear-gradient(90deg, #4f46e5, #9333ea);
+    color: #fff; border-radius: 14px; padding: 18px 22px; text-align: center;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, .35);
+  }
+  .banner h1 { margin: 0; font-size: 25px; letter-spacing: .2px; }
+  .banner p { margin: 6px 0 0; font-size: 13px; opacity: .9; }
+  .card {
+    margin-top: 18px; border: 1px solid #dee2e6; border-radius: 12px; padding: 18px 18px 10px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .08);
+  }
+  .chart-title { text-align: center; font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+  .chart-sub { text-align: center; font-size: 12px; color: #6c757d; margin: 0 0 8px; }
+  svg { display: block; width: 100%; height: auto; }
+  .legend {
+    display: flex; justify-content: center; gap: 8px; align-items: center;
+    border: 1px solid #dee2e6; border-radius: 8px; padding: 6px 12px; width: fit-content; margin: 10px auto 4px;
+    font-size: 12px; color: #495057;
+  }
+  .dot { width: 12px; height: 12px; border-radius: 3px; background: linear-gradient(180deg, #60a5fa, #4f46e5); }
+  .foot { text-align: center; font-size: 11px; color: #adb5bd; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="banner">
+    <h1>📊 Regional Sales Performance Overview – FY2024 🚀</h1>
+    <p>Chart 1 of 3 · Powered by data</p>
+  </div>
+  <div class="card">
+    <p class="chart-title">Regional Sales Performance Overview (FY2024)</p>
+    <p class="chart-sub">Revenue by region, FY2024</p>
+    <svg viewBox="0 0 820 330" role="img" aria-label="Regional sales overview">
+      <defs>
+        <linearGradient id="rainbow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#a78bfa" />
+          <stop offset="100%" stop-color="#2563eb" />
+        </linearGradient>
+        <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000" flood-opacity=".28" />
+        </filter>
+        <linearGradient id="bgfade" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#eef2ff" />
+          <stop offset="100%" stop-color="#ffffff" />
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="820" height="330" fill="url(#bgfade)" />
+      <!-- gridlines in both directions, dark and bossy -->
+      <g stroke="#ced4da" stroke-width="1.2">
+        <line x1="58" y1="20" x2="800" y2="20" /><line x1="58" y1="70" x2="800" y2="70" />
+        <line x1="58" y1="120" x2="800" y2="120" /><line x1="58" y1="170" x2="800" y2="170" />
+        <line x1="58" y1="220" x2="800" y2="220" /><line x1="58" y1="270" x2="800" y2="270" />
+        <line x1="118" y1="20" x2="118" y2="270" /><line x1="180" y1="20" x2="180" y2="270" />
+        <line x1="242" y1="20" x2="242" y2="270" /><line x1="304" y1="20" x2="304" y2="270" />
+        <line x1="366" y1="20" x2="366" y2="270" /><line x1="428" y1="20" x2="428" y2="270" />
+        <line x1="490" y1="20" x2="490" y2="270" /><line x1="552" y1="20" x2="552" y2="270" />
+        <line x1="614" y1="20" x2="614" y2="270" /><line x1="676" y1="20" x2="676" y2="270" />
+        <line x1="738" y1="20" x2="738" y2="270" /><line x1="800" y1="20" x2="800" y2="270" />
+      </g>
+      <line x1="58" y1="270" x2="800" y2="270" stroke="#495057" stroke-width="2" />
+      <line x1="58" y1="20" x2="58" y2="270" stroke="#495057" stroke-width="2" />
+      <!-- y axis starts at 20, not 0: the classic lie -->
+      <g font-size="11" fill="#495057" text-anchor="end">
+        <text x="50" y="274">20</text><text x="50" y="224">30</text><text x="50" y="174">40</text>
+        <text x="50" y="124">50</text><text x="50" y="74">60</text><text x="50" y="24">70</text>
+      </g>
+      <text x="18" y="150" font-size="12" fill="#495057" transform="rotate(-90 18 150)" text-anchor="middle">Revenue ($M)</text>
+      <!-- 12 bars, every one a different colour, glowing shadow, gradient fill, too many decimals -->
+      <g filter="url(#shadow)">
+        <rect x="73" y="70" width="34" height="200" rx="6" fill="url(#rainbow)" />
+        <rect x="135" y="154" width="34" height="116" rx="6" fill="url(#rainbow)" />
+        <rect x="197" y="200" width="34" height="70" rx="6" fill="url(#rainbow)" />
+        <rect x="259" y="36" width="34" height="234" rx="6" fill="url(#rainbow)" />
+        <rect x="321" y="107" width="34" height="163" rx="6" fill="url(#rainbow)" />
+        <rect x="383" y="237" width="34" height="33" rx="6" fill="url(#rainbow)" />
+        <rect x="445" y="131" width="34" height="139" rx="6" fill="url(#rainbow)" />
+        <rect x="507" y="178" width="34" height="92" rx="6" fill="url(#rainbow)" />
+        <rect x="569" y="221" width="34" height="49" rx="6" fill="url(#rainbow)" />
+        <rect x="631" y="205" width="34" height="65" rx="6" fill="url(#rainbow)" />
+        <rect x="693" y="250" width="34" height="20" rx="6" fill="url(#rainbow)" />
+        <rect x="755" y="149" width="34" height="121" rx="6" fill="url(#rainbow)" />
+      </g>
+      <g font-size="10.5" font-weight="700" fill="#1f2937" text-anchor="middle">
+        <text x="90" y="63">48.2371</text><text x="152" y="147">31.4912</text><text x="214" y="193">22.8034</text>
+        <text x="276" y="29">64.0119</text><text x="338" y="100">41.9022</text><text x="400" y="230">12.3865</text>
+        <text x="462" y="124">38.7248</text><text x="524" y="171">27.0901</text><text x="586" y="214">16.7733</text>
+        <text x="648" y="198">21.3244</text><text x="710" y="243">9.6127</text><text x="772" y="142">33.3718</text>
+      </g>
+      <!-- tilted labels -->
+      <g font-size="11" fill="#495057" text-anchor="end">
+        <text x="100" y="286" transform="rotate(-35 100 286)">North</text>
+        <text x="162" y="286" transform="rotate(-35 162 286)">South</text>
+        <text x="224" y="286" transform="rotate(-35 224 286)">East</text>
+        <text x="286" y="286" transform="rotate(-35 286 286)">West</text>
+        <text x="348" y="286" transform="rotate(-35 348 286)">Central</text>
+        <text x="410" y="286" transform="rotate(-35 410 286)">Gulf</text>
+        <text x="472" y="286" transform="rotate(-35 472 286)">Pacific</text>
+        <text x="534" y="286" transform="rotate(-35 534 286)">Mountain</text>
+        <text x="596" y="286" transform="rotate(-35 596 286)">Midwest</text>
+        <text x="658" y="286" transform="rotate(-35 658 286)">Atlantic</text>
+        <text x="720" y="286" transform="rotate(-35 720 286)">Plains</text>
+        <text x="782" y="286" transform="rotate(-35 782 286)">Northeast</text>
+      </g>
+    </svg>
+    <div class="legend"><span class="dot"></span><span>Series 1 — Revenue ($M)</span></div>
+    <p class="foot">Generated with ✨ AI ✨</p>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+{
+  "name": "chart-design",
+  "description": "Editorial data charts for coding agents, as self-contained HTML + SVG. 25 chart types, a chart chooser, two themes, and a house style that catches slop before it ships.",
+  "version": "1.0.0",
+  "author": {
+    "name": "k1yr5",
+    "url": "https://github.com/k1yr5"
+  },
+  "homepage": "https://github.com/k1yr5/chart-design",
+  "repository": "https://github.com/k1yr5/chart-design",
+  "license": "MIT",
+  "keywords": [
+    "charts",
+    "dataviz",
+    "data-visualization",
+    "svg",
+    "html",
+    "editorial",
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "cursor",
+    "opencode"
+  ]
+}

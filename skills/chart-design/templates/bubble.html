@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bubble chart · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Bubble: scatter plus a third number that sets circle area
+//  (NOT radius — double the number, double the ink). Label five or six
+//  bubbles, set `inside: true` for names that fit in the middle of a big
+//  one, and mark the bubble the story is about with `highlight: true`.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Emissions · Illustrative',
+  title: 'The average American emits seven times more CO₂ than the average Indian',
+  dek: 'CO₂ emissions per person against GDP per capita (PPP) for 20 economies. Bubble area is population; the United States is highlighted. Sample figures for layout.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  data: [
+    { name: 'China', x: 25, y: 9.0, size: 1410, inside: true },
+    { name: 'India', x: 9, y: 2.1, size: 1440, inside: true },
+    { name: 'United States', x: 82, y: 14.6, size: 335, highlight: true, dx: 22, dy: -10 },
+    { name: 'Indonesia', x: 14, y: 2.7, size: 280 },
+    { name: 'Nigeria', x: 6, y: 0.7, size: 230 },
+    { name: 'Brazil', x: 20, y: 2.4, size: 216, dx: 15, dy: 4 },
+    { name: 'Russia', x: 38, y: 11.6, size: 144, dx: 12, dy: 4 },
+    { name: 'Mexico', x: 22, y: 3.7, size: 129 },
+    { name: 'Japan', x: 48, y: 8.6, size: 123, dx: 12, dy: -6 },
+    { name: 'Iran', x: 17, y: 8.0, size: 89 },
+    { name: 'Germany', x: 63, y: 7.6, size: 84, dx: 11, dy: 14 },
+    { name: 'Turkey', x: 35, y: 5.4, size: 85 },
+    { name: 'United Kingdom', x: 56, y: 5.6, size: 68 },
+    { name: 'France', x: 60, y: 4.8, size: 68 },
+    { name: 'South Africa', x: 15, y: 6.6, size: 61 },
+    { name: 'Italy', x: 54, y: 6.0, size: 59 },
+    { name: 'South Korea', x: 52, y: 11.6, size: 52 },
+    { name: 'Canada', x: 58, y: 14.2, size: 41 },
+    { name: 'Saudi Arabia', x: 55, y: 16.0, size: 34, dx: 10, dy: 4 },
+    { name: 'Australia', x: 62, y: 14.9, size: 27 },
+  ],
+  xTicks: [0, 30, 60, 90],
+  yTicks: [0, 6, 12, 18],
+  xMax: 92, yMax: 18.5,
+  xPrefix: '$', xSuffix: 'k',
+  yUnit: ' t',
+  sizeLegend: [
+    { label: '100M', value: 100 },
+    { label: '500M', value: 500 },
+    { label: '1.4B', value: 1400 },
+  ],
+};
+
+const H = 520;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const m = { l: 48, r: 22, t: 22, b: 50 };
+const plotW = W - m.l - m.r;
+const plotH = H - m.t - m.b;
+const base = H - m.b;
+const x = (v) => m.l + (v / SPEC.xMax) * plotW;
+const y = (v) => base - (v / SPEC.yMax) * plotH;
+
+// radius grows with the square root of the value, so area tracks the number
+const maxSize = Math.max(...SPEC.data.map((d) => d.size));
+const rOf = (v) => 4 + 24 * Math.sqrt(v / maxSize);
+
+for (const t of SPEC.yTicks) {
+  if (t !== 0) el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: T.grid, 'stroke-width': 1 });
+  txt(m.l - 10, y(t) + 4, `${t}${SPEC.yUnit}`, { 'text-anchor': 'end', 'font-size': 12, fill: T.muted });
+}
+el('line', { x1: m.l, x2: W - m.r, y1: base, y2: base, stroke: T.axis, 'stroke-width': 1 });
+for (const t of SPEC.xTicks) {
+  txt(x(t), base + 26, `${SPEC.xPrefix}${t}${t === 0 ? '' : SPEC.xSuffix}`, { 'text-anchor': 'middle', 'font-size': 12, fill: T.muted });
+}
+
+// big bubbles first, then the small ones and the highlight on top
+const ordered = SPEC.data.slice().sort((a, b) => Number(!!a.highlight) - Number(!!b.highlight) || b.size - a.size);
+for (const d of ordered) {
+  const r = rOf(d.size);
+  const cx = x(d.x);
+  const cy = y(d.y);
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  tip.textContent = `${d.name}: ${SPEC.xPrefix}${d.x}${SPEC.xSuffix} · ${d.y}${SPEC.yUnit.trim()} · pop. ${d.size}M`;
+  if (d.highlight) {
+    el('circle', { cx, cy, r, fill: T.accent, 'fill-opacity': 0.78, stroke: T.accent, 'stroke-width': 1.4 }, g);
+  } else {
+    el('circle', { cx, cy, r, fill: T.palette[0], 'fill-opacity': 0.3, stroke: T.palette[0], 'stroke-width': 1.3, 'stroke-opacity': 0.85 }, g);
+  }
+  if (d.inside) {
+    txt(cx, cy + 4.5, d.name, { 'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 700, fill: T.ink }, g);
+  } else if (d.dx !== undefined) {
+    txt(cx + d.dx, cy + d.dy, d.name, { 'font-size': 12.5, 'font-weight': 600, fill: T.ink }, g);
+  }
+}
+
+// size key in the bottom right: circles share a ground line
+const gx = W - m.r - 196;
+const gy = base - 34;
+const centers = [];
+let cursor = gx;
+for (const item of SPEC.sizeLegend) {
+  const r = rOf(item.value);
+  centers.push({ cx: cursor + r, r, label: item.label });
+  cursor += r * 2 + 16;
+}
+for (const c of centers) {
+  el('circle', { cx: c.cx, cy: gy - c.r, r: c.r, fill: 'none', stroke: T.faint, 'stroke-width': 1.2 });
+  txt(c.cx, gy + 15, c.label, { 'text-anchor': 'middle', 'font-size': 11.5, fill: T.muted });
+}
+</script>
+</body>
+</html>

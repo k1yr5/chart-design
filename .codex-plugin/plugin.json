@@ -1,0 +1,35 @@
+{
+  "name": "chart-design",
+  "description": "Editorial data charts for coding agents, as self-contained HTML + SVG. 25 chart types, a chart chooser, two themes, and a house style that catches slop before it ships.",
+  "version": "1.0.0",
+  "author": {
+    "name": "k1yr5",
+    "url": "https://github.com/k1yr5"
+  },
+  "homepage": "https://github.com/k1yr5/chart-design",
+  "repository": "https://github.com/k1yr5/chart-design",
+  "license": "MIT",
+  "keywords": [
+    "charts",
+    "dataviz",
+    "data-visualization",
+    "svg",
+    "html",
+    "editorial",
+    "agent-skills",
+    "claude-code",
+    "codex",
+    "cursor",
+    "opencode"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Chart Design",
+    "shortDescription": "Editorial charts as one HTML file",
+    "longDescription": "Chart Design turns numbers into editorial-quality charts: one self-contained HTML file with inline SVG, no libraries, no network. A chart chooser reads your CSV, TSV or JSON and names the right form, then a library of 25 hand-built templates does the drawing. Each chart leads with a finding for a title, labels directly, sorts honestly, and starts its bars at zero. Paper and graphite themes included, plus a house style for when the chart has to live inside Recharts, Chart.js, ECharts, Plotly or matplotlib instead.",
+    "developerName": "k1yr5",
+    "category": "Productivity",
+    "capabilities": ["Read", "Write"],
+    "websiteURL": "https://github.com/k1yr5/chart-design"
+  }
+}

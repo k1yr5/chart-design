@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lollipop chart · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Lollipop: a bar chart that went on a diet. Works for long
+//  rankings (10–25 rows) where heavy bars would feel like a wall.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Coffee · Illustrative',
+  title: 'Finland gets through 12 kg of coffee per person a year',
+  dek: 'Apparent coffee consumption per person, kilograms per year, selected countries. The next three names on the list are Nordic too.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  data: [
+    { label: 'Finland', value: 12.0 },
+    { label: 'Norway', value: 9.9 },
+    { label: 'Iceland', value: 9.0 },
+    { label: 'Denmark', value: 8.7 },
+    { label: 'Netherlands', value: 8.4 },
+    { label: 'Sweden', value: 8.2 },
+    { label: 'Switzerland', value: 7.9 },
+    { label: 'Belgium', value: 6.8 },
+    { label: 'Luxembourg', value: 6.5 },
+    { label: 'Germany', value: 6.3 },
+    { label: 'Brazil', value: 5.8 },
+    { label: 'Italy', value: 5.7 },
+    { label: 'France', value: 5.4 },
+    { label: 'United States', value: 4.8 },
+  ],
+  highlight: 'Finland',
+  unit: ' kg',
+  digits: 1,
+};
+
+const H = 500;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+// Round top for the scale. Four or five even steps, ending just above max.
+function niceScale(max, count = 4) {
+  if (max <= 0) return { max: 1, ticks: [0, 1] };
+  const raw = max / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const top = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  return { max: top, ticks };
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const x0 = 134;           // labels end here, stems start here
+const xMax = W - 78;      // room for the value label past the longest dot
+const padTop = 38;           // leaves a strip for the scale along the top
+const rows = SPEC.data.length;
+const rowH = (H - padTop - 8) / rows;
+const maxVal = Math.max(...SPEC.data.map((d) => d.value));
+const { max, ticks } = niceScale(maxVal, 4);
+const x = (v) => x0 + (v / max) * (xMax - x0);
+
+// scale along the top + hairlines behind everything
+for (const t of ticks) {
+  if (t !== 0) el('line', { x1: x(t), x2: x(t), y1: padTop - 6, y2: H - 8, stroke: T.grid, 'stroke-width': 1 });
+  txt(x(t), padTop - 14, t + SPEC.unit, { 'text-anchor': 'middle', 'font-size': 11.5, fill: T.muted });
+}
+el('line', { x1: x0, x2: x0, y1: padTop - 6, y2: H - 8, stroke: T.axis, 'stroke-width': 1 });
+
+SPEC.data.forEach((d, i) => {
+  const cy = padTop + rowH * (i + 0.5);
+  const hot = d.label === SPEC.highlight;
+  const end = x(d.value);
+  const color = hot ? T.accent : T.palette[0];
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  tip.textContent = `${d.label}: ${d.value.toFixed(SPEC.digits)}${SPEC.unit}`;
+
+  txt(x0 - 14, cy + 4.5, d.label, {
+    'text-anchor': 'end', 'font-size': 13,
+    fill: T.ink, 'font-weight': hot ? 600 : 400,
+  }, g);
+  el('line', { x1: x0, x2: end, y1: cy, y2: cy, stroke: color, 'stroke-width': 1.6, 'stroke-opacity': hot ? 0.9 : 0.45 }, g);
+  el('circle', { cx: end, cy, r: 5.4, fill: color }, g);
+  txt(end + 12, cy + 4.5, d.value.toFixed(SPEC.digits), {
+    'font-size': 13, 'font-weight': hot ? 700 : 600, fill: T.ink,
+  }, g);
+});
+</script>
+</body>
+</html>

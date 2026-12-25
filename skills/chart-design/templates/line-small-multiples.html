@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Small multiples · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Small multiples: the honest fix for "too many lines". Twelve
+//  panels on one shared scale beat twelve spaghetti lines every time. Nine to
+//  fifteen panels fit a 3-column grid; the order is up to you.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Inflation · Illustrative',
+  title: 'The 2022 inflation wave has finally broken',
+  dek: 'Annual consumer price inflation, 2021–2026, in twelve economies. Every panel shares the same scale so they compare honestly; Poland had the sharpest spike, and the fastest fall.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  years: [2021, 2022, 2023, 2024, 2025, 2026],
+  panels: [
+    { label: 'Poland', values: [5.1, 14.4, 10.9, 4.3, 4.9, 3.6], highlight: true },
+    { label: 'Brazil', values: [8.3, 9.3, 4.6, 4.4, 4.1, 3.9] },
+    { label: 'United Kingdom', values: [2.6, 9.1, 7.3, 2.5, 3.2, 2.3] },
+    { label: 'Spain', values: [3.1, 8.4, 3.5, 2.8, 2.5, 2.2] },
+    { label: 'Italy', values: [1.9, 8.2, 5.7, 1.7, 2.0, 1.8] },
+    { label: 'United States', values: [4.7, 8.0, 4.1, 2.9, 2.7, 2.4] },
+    { label: 'Mexico', values: [5.7, 7.9, 5.5, 4.7, 4.2, 3.8] },
+    { label: 'Germany', values: [3.1, 6.9, 5.9, 2.2, 2.1, 2.0] },
+    { label: 'Canada', values: [3.4, 6.8, 3.9, 2.4, 2.6, 2.2] },
+    { label: 'France', values: [1.6, 5.2, 4.9, 2.3, 1.8, 1.7] },
+    { label: 'South Korea', values: [2.5, 5.1, 3.6, 2.3, 2.1, 1.9] },
+    { label: 'Japan', values: [-0.2, 2.5, 3.3, 2.7, 2.4, 2.1] },
+  ],
+  unit: '%',
+};
+
+const H = 520;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+function niceScale(max, count = 3) {
+  if (max <= 0) return { max: 1, ticks: [0, 1] };
+  const raw = max / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const top = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  return { max: top, ticks };
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const cols = 3;
+const colW = 272;
+const colGap = 18;
+const xBase = 12;
+const rowStep = 124;
+const padL = 28;          // y labels on the first column
+const padR = 36;          // room for the last value
+const plotH = 60;
+
+const flat = SPEC.panels.flatMap((p) => p.values);
+const { max, ticks } = niceScale(Math.max(...flat), 3);
+const lo = Math.min(0, ...flat);
+const n = SPEC.years.length;
+
+SPEC.panels.forEach((p, idx) => {
+  const col = idx % cols;
+  const row = Math.floor(idx / cols);
+  const x0 = xBase + col * (colW + colGap);
+  const y0 = 6 + row * rowStep;
+  const hot = !!p.highlight;
+  const color = hot ? T.accent : T.palette[0];
+
+  const px0 = x0 + padL;
+  const px1 = x0 + colW - padR;
+  const py0 = y0 + 26;
+  const py1 = py0 + plotH;
+  const x = (i) => px0 + (i / (n - 1)) * (px1 - px0);
+  const y = (v) => py1 - ((v - lo) / (max - lo)) * plotH;
+
+  // panel title
+  txt(px0, y0 + 12, p.label, { 'font-size': 12.5, 'font-weight': hot ? 700 : 600, fill: T.ink });
+
+  // shared-scale gridlines; numbers only down the first column
+  for (const t of ticks) {
+    if (t !== 0) el('line', { x1: px0, x2: px1, y1: y(t), y2: y(t), stroke: T.grid, 'stroke-width': 1 });
+    if (col === 0) txt(px0 - 7, y(t) + 3.5, String(t), { 'text-anchor': 'end', 'font-size': 10.5, fill: T.muted });
+  }
+  el('line', { x1: px0, x2: px1, y1: y(0), y2: y(0), stroke: T.axis, 'stroke-width': 1 });
+
+  const d = p.values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
+  el('path', {
+    d, fill: 'none', stroke: color, 'stroke-width': hot ? 2.2 : 1.8,
+    'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+  });
+
+  const lastV = p.values[n - 1];
+  el('circle', { cx: x(n - 1), cy: y(lastV), r: hot ? 3.2 : 2.8, fill: color });
+  txt(x(n - 1) + 7, y(lastV) + 4, `${lastV.toFixed(1)}${SPEC.unit}`, {
+    'font-size': 11.5, 'font-weight': 700, fill: T.ink,
+  });
+
+  // x labels only on the bottom row
+  if (row === Math.ceil(SPEC.panels.length / cols) - 1) {
+    txt(x(0), py1 + 17, String(SPEC.years[0]), { 'font-size': 10.5, fill: T.muted });
+    txt(x(n - 1), py1 + 17, String(SPEC.years[n - 1]), { 'text-anchor': 'end', 'font-size': 10.5, fill: T.muted });
+  }
+
+  // hover targets
+  p.values.forEach((v, i) => {
+    const hit = el('circle', { cx: x(i), cy: y(v), r: 9, fill: 'transparent' });
+    const tip = el('title', {}, hit);
+    tip.textContent = `${p.label} · ${SPEC.years[i]}: ${v}${SPEC.unit}`;
+  });
+});
+</script>
+</body>
+</html>

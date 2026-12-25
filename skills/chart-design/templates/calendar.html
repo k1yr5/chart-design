@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar heatmap · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES + the sequential ramp used for days (low → high).
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    ramp: ['#e9e2d4', '#d6ddd2', '#b9cdc4', '#96b7b3', '#6f9ea2', '#457c88', '#1d4d5a'],
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    ramp: ['#1e2126', '#20313a', '#244550', '#2b5b69', '#387686', '#57a0ab', '#9ad0d3'],
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Calendar heatmap: one year, one number per day. `steps` starts
+//  on 1 January of `year` and runs in order (365 entries for a normal year).
+//  `goal` is the line the summary counts against; cell colours come from the
+//  fixed thresholds in `levels` below (edit those if your units are not steps).
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  year: 2025,
+  kicker: 'Steps · Illustrative',
+  title: 'The 10,000-step habit held for 182 days out of 365',
+  dek: 'One person’s daily step count through 2025, Monday-start weeks. Stronger colour means a bigger day; the pale weeks are a February flu and a July holiday.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  goal: 10000,
+  goalLabel: '10,000 steps',
+  levels: [4000, 6500, 8500, 10500, 13000],   // upper bounds for ramp steps 0–4; step 5 is the rest
+  unit: 'steps',
+  steps: [
+    8070, 3800, 5410, 5920, 8830, 4240, 4780, 7900, 8840, 6640, 10100, 7610, 6420, 4980, 8610, 5280, 8400, 5590, 7240, 8160, 5990, 4620, 5640, 5090, 10300,
+    9850, 4180, 8540, 5550, 5110, 4100, 10080, 5370, 7010, 7810, 5900, 8130, 4960, 7310, 10290, 6420, 8740, 9060, 9130, 9060, 8940, 4870, 4840, 3900, 4970,
+    4430, 3830, 3550, 4600, 7190, 9360, 4770, 9520, 9260, 8870, 7510, 9650, 9380, 9800, 8890, 7610, 11410, 8940, 8130, 5080, 5240, 7430, 5770, 8610, 9560,
+    10040, 9760, 6750, 7490, 10470, 8990, 9470, 6770, 8210, 6680, 9130, 10000, 8100, 9280, 8080, 5980, 9400, 9280, 10050, 9570, 8210, 11330, 10400, 11440, 7690,
+    10790, 8920, 9380, 9230, 9140, 10660, 7780, 10940, 11820, 12350, 9920, 10480, 8200, 11050, 11500, 9150, 11840, 12150, 8800, 10660, 9160, 9390, 11790, 11210, 8820,
+    8100, 10900, 9110, 13140, 11060, 9930, 10690, 13360, 12330, 11570, 10470, 14820, 11380, 11100, 9030, 8950, 12600, 12740, 10640, 15360, 9930, 10070, 13940, 10910, 12350,
+    15140, 12160, 14290, 10630, 11640, 11160, 9690, 12750, 10920, 13100, 10100, 11410, 13250, 14240, 12350, 14930, 12310, 11090, 14360, 14480, 14210, 14910, 12360, 11370, 11610,
+    13000, 12560, 13700, 11710, 14320, 10590, 11450, 14660, 13130, 12240, 13940, 12120, 12730, 12120, 4940, 4580, 6170, 4170, 4370, 5050, 5760, 4060, 6010, 6090, 5960,
+    4240, 6180, 4880, 5830, 5590, 10650, 16400, 14970, 15060, 10440, 14740, 15540, 12760, 15120, 12780, 11590, 12160, 14150, 12930, 13360, 16010, 13340, 10620, 11200, 13370,
+    12280, 14630, 16810, 14290, 14730, 15210, 14320, 13610, 11160, 14650, 14120, 13770, 11290, 10370, 11890, 13620, 11510, 11380, 14930, 13560, 11800, 9980, 12500, 15610, 11940,
+    11530, 9970, 12580, 10570, 10740, 13590, 11320, 11880, 12960, 10820, 10270, 10750, 12980, 12770, 10310, 12960, 11440, 10150, 10040, 11510, 14270, 11540, 12110, 11350, 10400,
+    11350, 10600, 9990, 11780, 8540, 13220, 13530, 12270, 13750, 11540, 9490, 9790, 9980, 11610, 8070, 12890, 12950, 10970, 12300, 9510, 9990, 8070, 10120, 9780, 10700,
+    11960, 8690, 9370, 9900, 9670, 9620, 7690, 11620, 12060, 8240, 10490, 11600, 11180, 11530, 8030, 8740, 8380, 10650, 9910, 12720, 7220, 8150, 10460, 8600, 11430,
+    8350, 12110, 7740, 6530, 6200, 8130, 10470, 11780, 9170, 7850, 10300, 8080, 9610, 10920, 12070, 8530, 9160, 6680, 9140, 9980, 7130, 7970, 8670, 7310, 6200,
+    6820, 7520, 7870, 7500, 6740, 7870, 7180, 6570, 7660, 7320, 7750, 7860, 7060, 5720, 6000,
+  ],
+};
+
+const H = 264;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+const fmt = (v) => Math.round(v).toLocaleString('en-US');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const levelOf = (v) => {
+  for (let i = 0; i < SPEC.levels.length; i++) if (v < SPEC.levels[i]) return i;
+  return SPEC.levels.length;
+};
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const cell = 12;
+const gap = 3;
+const stepC = cell + gap;
+const x0 = 34;
+const y0 = 26;
+const year = SPEC.year;
+const jan1 = new Date(Date.UTC(year, 0, 1));
+const offset = (jan1.getUTCDay() + 6) % 7;   // Monday = 0
+const days = SPEC.steps.length;
+
+// month labels along the top, skipped when two would collide
+let lastCol = -9;
+for (let mo = 0; mo < 12; mo++) {
+  const first = new Date(Date.UTC(year, mo, 1));
+  const doy = Math.round((first - jan1) / 86400000);
+  const col = Math.floor((offset + doy) / 7);
+  if (col - lastCol < 2) continue;
+  txt(x0 + col * stepC, 13, MONTHS[mo], { 'font-size': 11.5, fill: T.muted });
+  lastCol = col;
+}
+
+// weekday labels: Monday, Wednesday, Friday is plenty
+for (const r of [0, 2, 4]) {
+  txt(x0 - 8, y0 + r * stepC + cell - 1.5, DOW[r], { 'text-anchor': 'end', 'font-size': 10.5, fill: T.muted });
+}
+
+let over = 0;
+let streak = 0;
+let bestStreak = 0;
+for (let d = 0; d < days; d++) {
+  const v = SPEC.steps[d];
+  const k = offset + d;
+  const col = Math.floor(k / 7);
+  const row = k % 7;
+  const date = new Date(Date.UTC(year, 0, 1 + d));
+  const g = el('g', {});
+  const tip = el('title', {}, g);
+  tip.textContent = `${DOW[row]} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} · ${fmt(v)} ${SPEC.unit}`;
+  el('rect', {
+    x: x0 + col * stepC, y: y0 + row * stepC, width: cell, height: cell, rx: 3, fill: T.ramp[levelOf(v)],
+  }, g);
+  if (v >= SPEC.goal) {
+    over++;
+    streak++;
+    if (streak > bestStreak) bestStreak = streak;
+  } else {
+    streak = 0;
+  }
+}
+
+// summary strip
+const sy = y0 + 7 * stepC + 36;
+txt(x0 - 4, sy + 14, String(over), { 'font-family': 'var(--serif)', 'font-size': 42, 'font-weight': 700, fill: T.accent });
+txt(x0 + 78, sy + 13, `days at ${fmt(SPEC.goal)}+ ${SPEC.unit}`, { 'font-size': 15, 'font-weight': 500, fill: T.ink });
+txt(W - 22, sy + 13, `longest streak: ${bestStreak} days`, { 'text-anchor': 'end', 'font-size': 13, fill: T.muted });
+
+// ramp key
+const ky = sy + 38;
+txt(x0 - 4, ky + 10, 'fewer', { 'font-size': 11.5, fill: T.muted });
+let kx = x0 + 40;
+for (const c of T.ramp) {
+  el('rect', { x: kx, y: ky, width: 16, height: 11, rx: 2.5, fill: c });
+  kx += 19;
+}
+txt(kx + 4, ky + 10, 'more', { 'font-size': 11.5, fill: T.muted });
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "chart-design",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Editorial data charts for coding agents: 25 self-contained HTML + SVG templates, a chart chooser, and a house style.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/",
+    "shots": "node tools/shoot-all.mjs",
+    "pick": "node skills/chart-design/scripts/chartpick.ts"
+  },
+  "engines": {
+    "node": ">=23"
+  }
+}

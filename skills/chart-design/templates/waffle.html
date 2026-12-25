@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waffle chart · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Waffle: one big share, made countable. 100 squares, each one
+//  percent. Two or three segments summing to 100, first one highlighted.
+//  Great for a single stat you want people to remember.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Food · Illustrative',
+  title: 'A third of the food we grow is never eaten',
+  dek: 'Share of food produced globally that is lost or wasted between farm and plate. Each square is one percent.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers · segments should add up to 100',
+  segments: [
+    { label: 'Lost or wasted', value: 32, color: 'accent' },
+    { label: 'Eaten', value: 68, color: 0 },
+  ],
+  statNote: 'of all food produced is lost or wasted',
+  unit: '%',
+};
+
+const H = 396;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+function colorOf(c) {
+  if (typeof c === 'number') return T.palette[c];
+  return T[c] ?? c;
+}
+
+// Break a sentence into lines no longer than `maxChars`, on word boundaries.
+function wrap(str, maxChars) {
+  const lines = [];
+  let line = '';
+  for (const word of str.split(/\s+/)) {
+    if (line && (line + ' ' + word).length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? line + ' ' + word : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const cols = 10;
+const cell = 27;
+const gap = 6;
+const gridX = 8;
+const gridY = 28;
+
+// which segment does square 0..99 belong to?
+const owner = [];
+for (const s of SPEC.segments) for (let k = 0; k < s.value; k++) owner.push(s);
+
+SPEC.segments.forEach((s, si) => {
+  const color = colorOf(s.color);
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  tip.textContent = `${s.label}: ${s.value}${SPEC.unit}`;
+  const start = SPEC.segments.slice(0, si).reduce((sum, x) => sum + x.value, 0);
+  for (let k = start; k < start + s.value; k++) {
+    const c = k % cols;
+    const r = Math.floor(k / cols);
+    el('rect', {
+      x: gridX + c * (cell + gap), y: gridY + r * (cell + gap),
+      width: cell, height: cell, rx: 3.5, fill: color,
+    }, g);
+  }
+});
+
+// right-hand block: the number in display type, a sentence, then the key
+const bx = 428;
+const lead = SPEC.segments[0];
+txt(bx, 148, `${lead.value}${SPEC.unit}`, {
+  'font-family': 'var(--serif)', 'font-size': 112, 'font-weight': 700, fill: T.accent, 'letter-spacing': '-0.02em',
+});
+wrap(SPEC.statNote, 31).forEach((line, i) => {
+  txt(bx, 192 + i * 27, line, { 'font-size': 18.5, 'font-weight': 500, fill: T.ink });
+});
+
+const keyY = 304;
+SPEC.segments.forEach((s, i) => {
+  const y = keyY + i * 38;
+  el('rect', { x: bx, y: y - 11, width: 13, height: 13, rx: 3, fill: colorOf(s.color) });
+  txt(bx + 22, y + 1, s.label, { 'font-size': 14, fill: T.ink });
+  txt(W - 24, y + 1, `${s.value}${SPEC.unit}`, { 'text-anchor': 'end', 'font-size': 15, 'font-weight': 700, fill: T.ink });
+  if (i < SPEC.segments.length - 1) {
+    el('line', { x1: bx, x2: W - 24, y1: y + 15, y2: y + 15, stroke: T.grid, 'stroke-width': 1 });
+  }
+});
+</script>
+</body>
+</html>

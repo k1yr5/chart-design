@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Slope chart · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Slope: two moments in time, straight lines between them. Best
+//  with five to nine items and one clear mover. Six is plenty. Labels sit at
+//  each end and get nudged apart automatically when two values are close.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'EV sales · Illustrative',
+  title: 'Denmark went from 16% to 65% electric in five years',
+  dek: 'Fully electric cars as a share of new car registrations in 2020 and 2025, in eight markets. Norway was already ahead; Denmark moved fastest.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  fromLabel: '2020',
+  toLabel: '2025',
+  data: [
+    { label: 'Norway', from: 54, to: 97 },
+    { label: 'Sweden', from: 33, to: 59 },
+    { label: 'Denmark', from: 16, to: 65 },
+    { label: 'Netherlands', from: 26, to: 48 },
+    { label: 'Germany', from: 14, to: 27 },
+    { label: 'United Kingdom', from: 12, to: 23 },
+    { label: 'France', from: 10, to: 20 },
+    { label: 'United States', from: 2, to: 10 },
+  ],
+  highlight: 'Denmark',
+  unit: '%',
+};
+
+const H = 480;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+// Push labels apart vertically. Give it [{ y, ... }], get them back with a
+// new `y`, still in the same order, staying between lo and hi.
+function spreadLabels(items, gap, lo, hi) {
+  const a = items.slice().sort((p, q) => p.y - q.y);
+  for (let i = 1; i < a.length; i++) {
+    if (a[i].y - a[i - 1].y < gap) a[i].y = a[i - 1].y + gap;
+  }
+  if (a[a.length - 1].y > hi) {
+    a[a.length - 1].y = hi;
+    for (let i = a.length - 2; i >= 0; i--) {
+      if (a[i].y > a[i + 1].y - gap) a[i].y = a[i + 1].y - gap;
+    }
+  }
+  if (a[0].y < lo) {
+    a[0].y = lo;
+    for (let i = 1; i < a.length; i++) {
+      if (a[i].y < a[i - 1].y + gap) a[i].y = a[i - 1].y + gap;
+    }
+  }
+  return a;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const xL = 178;        // left dots
+const xR = 706;        // right dots
+const yTop = 48;
+const yBot = H - 18;
+
+const all = SPEC.data.flatMap((d) => [d.from, d.to]);
+const lo = Math.min(0, ...all);
+const hi = Math.max(...all);
+const y = (v) => yBot - ((v - lo) / (hi - lo)) * (yBot - yTop);
+
+// year captions over each end
+txt(xL, 20, SPEC.fromLabel, { 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: T.muted, 'letter-spacing': '.08em' });
+txt(xR, 20, SPEC.toLabel, { 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: T.muted, 'letter-spacing': '.08em' });
+
+// lines first, dots and labels after
+for (const d of SPEC.data) {
+  const hot = d.label === SPEC.highlight;
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  tip.textContent = `${d.label}: ${d.from}${SPEC.unit} → ${d.to}${SPEC.unit} (${d.to - d.from >= 0 ? '+' : '−'}${Math.abs(d.to - d.from)} pts)`;
+  el('line', {
+    x1: xL, y1: y(d.from), x2: xR, y2: y(d.to),
+    stroke: hot ? T.accent : T.palette[0],
+    'stroke-width': hot ? 2.8 : 1.6,
+    'stroke-opacity': hot ? 1 : 0.5,
+    'stroke-linecap': 'round',
+  }, g);
+}
+
+// left labels (name over value) and right labels (value in display type)
+const leftLabels = spreadLabels(SPEC.data.map((d) => ({ d, y: y(d.from) })), 30, yTop + 2, yBot - 2);
+const rightLabels = spreadLabels(SPEC.data.map((d) => ({ d, y: y(d.to) })), 24, yTop + 2, yBot - 2);
+
+for (const { d, y: ly } of leftLabels) {
+  const hot = d.label === SPEC.highlight;
+  const dy = y(d.from);
+  if (Math.abs(ly - dy) > 1.5) {
+    el('line', { x1: xL - 14, y1: ly, x2: xL - 4, y2: dy, stroke: hot ? T.accent : T.axis, 'stroke-width': 1, 'stroke-opacity': 0.7 });
+  }
+  txt(xL - 14, ly - 3, d.label, {
+    'text-anchor': 'end', 'font-size': 13, 'font-weight': hot ? 700 : 500, fill: hot ? T.ink : T.ink,
+  });
+  txt(xL - 14, ly + 12, `${d.from}${SPEC.unit}`, { 'text-anchor': 'end', 'font-size': 11.5, fill: T.muted });
+}
+
+for (const { d, y: ly } of rightLabels) {
+  const hot = d.label === SPEC.highlight;
+  const dy = y(d.to);
+  if (Math.abs(ly - dy) > 1.5) {
+    el('line', { x1: xR + 4, y1: dy, x2: xR + 14, y2: ly, stroke: hot ? T.accent : T.axis, 'stroke-width': 1, 'stroke-opacity': 0.7 });
+  }
+}
+
+for (const d of SPEC.data) {
+  const hot = d.label === SPEC.highlight;
+  const color = hot ? T.accent : T.palette[0];
+  el('circle', { cx: xL, cy: y(d.from), r: hot ? 5 : 4.2, fill: color, stroke: T.bg, 'stroke-width': 1.5 });
+  el('circle', { cx: xR, cy: y(d.to), r: hot ? 6.6 : 5, fill: color, stroke: T.bg, 'stroke-width': 1.5 });
+  const rl = rightLabels.find((r) => r.d === d);
+  txt(xR + 18, rl.y + 5, `${d.to}${SPEC.unit}`, {
+    'font-size': 16, 'font-weight': 700, fill: T.ink,
+  });
+}
+</script>
+</body>
+</html>

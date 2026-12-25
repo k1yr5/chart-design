@@ -1,0 +1,12 @@
+[
+  { "language": "TypeScript", "jobs": 1840, "medianPay": 128, "popularity": 94 },
+  { "language": "Python", "jobs": 2110, "medianPay": 124, "popularity": 98 },
+  { "language": "Rust", "jobs": 420, "medianPay": 135, "popularity": 71 },
+  { "language": "Go", "jobs": 760, "medianPay": 131, "popularity": 64 },
+  { "language": "Java", "jobs": 1520, "medianPay": 112, "popularity": 58 },
+  { "language": "C#", "jobs": 980, "medianPay": 115, "popularity": 55 },
+  { "language": "Ruby", "jobs": 310, "medianPay": 118, "popularity": 24 },
+  { "language": "Kotlin", "jobs": 450, "medianPay": 126, "popularity": 41 },
+  { "language": "Swift", "jobs": 380, "medianPay": 129, "popularity": 37 },
+  { "language": "PHP", "jobs": 640, "medianPay": 96, "popularity": 33 }
+]

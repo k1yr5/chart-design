@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-line chart · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Three to five lines, labelled directly at the right edge — no
+//  legend box. `highlight` gets the accent colour; mark the quiet ones `mute`
+//  so they step back. Works best up to five series; past that, use
+//  line-small-multiples.html.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'TV time · Illustrative',
+  title: 'Streaming now takes more than half of TV time',
+  dek: 'Share of total television time by source, 2019–2026, in an illustrative panel of 2,000 households. Streaming passed cable in 2022 and kept going.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  years: [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026],
+  series: [
+    { name: 'Streaming', values: [19, 24, 27, 31, 36, 41, 47, 54], highlight: true },
+    { name: 'Cable', values: [37, 34, 32, 29, 26, 23, 21, 19], color: 0 },
+    { name: 'Broadcast', values: [25, 23, 22, 21, 19, 18, 16, 14], color: 3 },
+    { name: 'Other', values: [19, 19, 19, 19, 19, 18, 16, 13], mute: true },
+  ],
+  // Draws a ring where the first two named series cross. Delete if unused.
+  crossing: ['Streaming', 'Cable'],
+  crossingNote: 'Streaming passes cable',
+  unit: '%',
+};
+
+const H = 452;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+function niceScale(max, count = 3) {
+  if (max <= 0) return { max: 1, ticks: [0, 1] };
+  const raw = max / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const top = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  return { max: top, ticks };
+}
+
+// Nudge label centres apart so they never stack on top of each other.
+// Feed it [{ y, ... }] already sorted low-on-screen to high-on-screen? No:
+// pass any order, get back the same objects with adjusted `y`.
+function spreadLabels(items, gap, lo, hi) {
+  const a = items.slice().sort((p, q) => p.y - q.y);
+  for (let i = 1; i < a.length; i++) {
+    if (a[i].y - a[i - 1].y < gap) a[i].y = a[i - 1].y + gap;
+  }
+  if (a[a.length - 1].y > hi) {
+    a[a.length - 1].y = hi;
+    for (let i = a.length - 2; i >= 0; i--) {
+      if (a[i].y > a[i + 1].y - gap) a[i].y = a[i + 1].y - gap;
+    }
+  }
+  if (a[0].y < lo) {
+    a[0].y = lo;
+    for (let i = 1; i < a.length; i++) {
+      if (a[i].y < a[i - 1].y + gap) a[i].y = a[i - 1].y + gap;
+    }
+  }
+  return a;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const m = { l: 48, r: 142, t: 30, b: 42 };
+const plotW = W - m.l - m.r;
+const plotH = H - m.t - m.b;
+const base = H - m.b;
+const n = SPEC.years.length;
+const x = (i) => m.l + (i / (n - 1)) * plotW;
+
+const { max, ticks } = niceScale(Math.max(...SPEC.series.flatMap((s) => s.values)), 3);
+const y = (v) => base - (v / max) * plotH;
+
+function colorOf(s) {
+  if (s.highlight) return T.accent;
+  if (s.mute) return T.faint;
+  return T.palette[s.color ?? 0];
+}
+
+for (const t of ticks) {
+  if (t !== 0) el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: T.grid, 'stroke-width': 1 });
+  txt(m.l - 10, y(t) + 4, t + SPEC.unit, { 'text-anchor': 'end', 'font-size': 12, fill: T.muted });
+}
+el('line', { x1: m.l, x2: W - m.r, y1: base, y2: base, stroke: T.axis, 'stroke-width': 1 });
+
+SPEC.years.forEach((yr, i) => {
+  txt(x(i), base + 26, String(yr), { 'text-anchor': 'middle', 'font-size': 12, fill: T.muted });
+});
+
+// lines: quiet ones first, so the highlighted one sits on top
+const ordered = SPEC.series.slice().sort((a, b) => Number(!!a.highlight) - Number(!!b.highlight));
+for (const s of ordered) {
+  const color = colorOf(s);
+  const d = s.values.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(' ');
+  const attrs = {
+    d, fill: 'none', stroke: color, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+    'stroke-width': s.highlight ? 2.8 : s.mute ? 1.6 : 2,
+    'stroke-opacity': s.highlight ? 1 : s.mute ? 0.75 : 0.9,
+  };
+  if (s.mute) attrs['stroke-dasharray'] = '2 4';
+  el('path', attrs);
+  // end dot
+  const ex = x(n - 1);
+  const ey = y(s.values[n - 1]);
+  el('circle', { cx: ex, cy: ey, r: s.highlight ? 4.4 : 3.6, fill: color, stroke: T.bg, 'stroke-width': 2 });
+}
+
+// crossing ring + note
+if (SPEC.crossing) {
+  const [aName, bName] = SPEC.crossing;
+  const a = SPEC.series.find((s) => s.name === aName);
+  const b = SPEC.series.find((s) => s.name === bName);
+  if (a && b) {
+    for (let i = 1; i < n; i++) {
+      const d0 = a.values[i - 1] - b.values[i - 1];
+      const d1 = a.values[i] - b.values[i];
+      if (d0 === 0 || d0 * d1 > 0) continue;
+      const t = Math.abs(d0) / (Math.abs(d0) + Math.abs(d1));
+      const cx = x(i - 1) + t * (x(i) - x(i - 1));
+      const cy = y(a.values[i - 1] + t * (a.values[i] - a.values[i - 1]));
+      el('line', { x1: cx, x2: cx, y1: 46, y2: cy - 8, stroke: T.axis, 'stroke-width': 1, 'stroke-dasharray': '2 4' });
+      el('circle', { cx, cy, r: 6, fill: T.bg, stroke: T.ink, 'stroke-width': 1.6 });
+      txt(cx, 38, `${SPEC.years[i - 1]}–${String(SPEC.years[i]).slice(2)} · ${SPEC.crossingNote}`, {
+        'text-anchor': 'middle', 'font-size': 12.5, 'font-weight': 600, fill: T.ink,
+      });
+      break;
+    }
+  }
+}
+
+// direct labels at the right, nudged apart if two series land close
+const labels = spreadLabels(
+  SPEC.series.map((s) => ({ s, y: y(s.values[n - 1]) })),
+  19, m.t + 2, base - 2
+);
+const labelX = W - m.r + 14;
+for (const { s, y: ly } of labels) {
+  const color = colorOf(s);
+  const ey = y(s.values[n - 1]);
+  if (Math.abs(ly - ey) > 1.5) {
+    el('line', { x1: x(n - 1) + 5, y1: ey, x2: labelX - 7, y2: ly - 4, stroke: color, 'stroke-width': 1, 'stroke-opacity': 0.55 });
+  }
+  el('circle', { cx: labelX, cy: ly - 4, r: 3.6, fill: color });
+  txt(labelX + 9, ly, `${s.name} ${s.values[n - 1]}${SPEC.unit}`, {
+    'font-size': 13, 'font-weight': s.highlight ? 700 : 500,
+    fill: s.highlight ? T.ink : s.mute ? T.muted : T.ink,
+  });
+}
+
+// hover targets
+SPEC.series.forEach((s) => {
+  s.values.forEach((v, i) => {
+    const hit = el('circle', { cx: x(i), cy: y(v), r: 10, fill: 'transparent' });
+    const tip = el('title', {}, hit);
+    tip.textContent = `${s.name} · ${SPEC.years[i]}: ${v}${SPEC.unit}`;
+  });
+});
+</script>
+</body>
+</html>

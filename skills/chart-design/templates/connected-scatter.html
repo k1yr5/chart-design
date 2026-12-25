@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connected scatter · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Connected scatter: the path one thing takes through two measures
+//  over time. Three or four paths is the max before it turns into yarn. Each
+//  point is [x, y] for the matching year in `years`. `refX` / `refY` draw the
+//  dotted "before" cross; labels sit at the end of each path.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Decoupling · Illustrative',
+  title: 'Three economies grew and cut emissions at the same time',
+  dek: 'GDP per capita against CO₂ emissions per capita for the UK, Sweden and Germany, both indexed to 2000 = 100. Each dot is two years; the dotted cross marks the starting point.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  years: [2000, 2002, 2004, 2006, 2008, 2010, 2012, 2014, 2016, 2018, 2020, 2022, 2024],
+  series: [
+    {
+      name: 'United Kingdom', color: 'accent', highlight: true, dx: 11, dy: 6,
+      points: [[100, 100], [103, 96], [108, 94], [113, 92], [114, 88], [115, 82], [119, 77], [124, 71], [128, 64], [131, 59], [129, 51], [136, 48], [140, 46]],
+    },
+    {
+      name: 'Sweden', color: 0, dx: 11, dy: 6,
+      points: [[100, 100], [104, 98], [110, 97], [118, 94], [122, 88], [127, 84], [130, 78], [136, 72], [143, 69], [148, 67], [146, 58], [156, 57], [160, 56]],
+    },
+    {
+      name: 'Germany', color: 3, dx: 12, dy: 4,
+      points: [[100, 100], [102, 99], [105, 97], [112, 95], [118, 93], [122, 88], [127, 85], [130, 81], [133, 79], [134, 74], [131, 68], [134, 69], [136, 66]],
+    },
+  ],
+  refX: 100, refY: 100,
+  xTicks: [100, 120, 140, 160],
+  yTicks: [40, 60, 80, 100],
+  xMin: 92, xMax: 164, yMin: 40, yMax: 112,
+  axisNote: 'GDP per capita →',
+  axisNoteY: 'CO₂ per capita →',
+};
+
+const H = 500;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+function colorOf(c) {
+  if (typeof c === 'number') return T.palette[c];
+  return T[c] ?? c;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const m = { l: 56, r: 124, t: 26, b: 52 };
+const plotW = W - m.l - m.r;
+const plotH = H - m.t - m.b;
+const base = H - m.b;
+const x = (v) => m.l + ((v - SPEC.xMin) / (SPEC.xMax - SPEC.xMin)) * plotW;
+const y = (v) => base - ((v - SPEC.yMin) / (SPEC.yMax - SPEC.yMin)) * plotH;
+
+for (const t of SPEC.yTicks) {
+  if (t !== SPEC.yMin) el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: T.grid, 'stroke-width': 1 });
+  txt(m.l - 10, y(t) + 4, String(t), { 'text-anchor': 'end', 'font-size': 12, fill: T.muted });
+}
+el('line', { x1: m.l, x2: W - m.r, y1: base, y2: base, stroke: T.axis, 'stroke-width': 1 });
+for (const t of SPEC.xTicks) {
+  txt(x(t), base + 25, String(t), { 'text-anchor': 'middle', 'font-size': 12, fill: T.muted });
+}
+
+// the "before" cross
+if (SPEC.refX != null && SPEC.refY != null) {
+  el('line', { x1: x(SPEC.refX), x2: x(SPEC.refX), y1: m.t, y2: base, stroke: T.axis, 'stroke-width': 1.2, 'stroke-dasharray': '3 5' });
+  el('line', { x1: m.l, x2: W - m.r, y1: y(SPEC.refY), y2: y(SPEC.refY), stroke: T.axis, 'stroke-width': 1.2, 'stroke-dasharray': '3 5' });
+  txt(x(SPEC.refX) + 8, y(SPEC.refY) - 9, '2000 = 100', { 'font-size': 11.5, fill: T.muted });
+}
+
+// axis notes: which way is up
+txt(W - m.r, base + 40, SPEC.axisNote, { 'text-anchor': 'end', 'font-size': 12, fill: T.muted });
+txt(m.l + 6, m.t - 8, SPEC.axisNoteY, { 'font-size': 12, fill: T.muted });
+
+// quiet paths first, highlight last
+const order = SPEC.series.slice().sort((a, b) => Number(!!a.highlight) - Number(!!b.highlight));
+for (const s of order) {
+  const color = colorOf(s.color);
+  const hot = !!s.highlight;
+  const g = el('g', { class: 'mark' });
+  const first = s.points[0];
+  const last = s.points[s.points.length - 1];
+  const tip = el('title', {}, g);
+  tip.textContent = `${s.name}: GDP ${first[0]} → ${last[0]}, CO₂ ${first[1]} → ${last[1]} (2000 = 100)`;
+
+  const d = s.points.map((p, i) => `${i ? 'L' : 'M'}${x(p[0]).toFixed(2)},${y(p[1]).toFixed(2)}`).join(' ');
+  el('path', { d, fill: 'none', stroke: color, 'stroke-width': hot ? 2.8 : 1.8, 'stroke-opacity': hot ? 1 : 0.8, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }, g);
+
+  // hollow start marker on the cross, small dots along the way
+  el('circle', { cx: x(first[0]), cy: y(first[1]), r: 3.6, fill: T.bg, stroke: color, 'stroke-width': 1.6 }, g);
+  for (let i = 1; i < s.points.length - 1; i++) {
+    el('circle', { cx: x(s.points[i][0]), cy: y(s.points[i][1]), r: 2.2, fill: color }, g);
+  }
+  el('circle', { cx: x(last[0]), cy: y(last[1]), r: hot ? 5.2 : 4.4, fill: color, stroke: T.bg, 'stroke-width': 1.6 }, g);
+
+  // label at the end: name, then the two numbers
+  const lx = x(last[0]) + (s.dx ?? 11);
+  const ly = y(last[1]) + (s.dy ?? 4);
+  txt(lx, ly, s.name, { 'font-size': 13, 'font-weight': hot ? 700 : 600, fill: T.ink }, g);
+  txt(lx, ly + 16, `GDP ${last[0]} · CO₂ ${last[1]}`, { 'font-size': 11.5, fill: T.muted }, g);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "chart-design",
+  "metadata": {
+    "description": "Editorial data charts for coding agents, as self-contained HTML + SVG. 25 chart types, a chart chooser, two themes, and a house style that catches slop before it ships."
+  },
+  "owner": {
+    "name": "k1yr5"
+  },
+  "plugins": [
+    {
+      "name": "chart-design",
+      "source": "./"
+    }
+  ]
+}

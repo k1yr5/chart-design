@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bar chart · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. The chart redraws from these values; the code below is layout.
+//  Swap in your own rows, fix the title so it states the finding, done.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Agent work',
+  title: 'Bug fixes eat a third of every agent session',
+  dek: 'What developers asked a coding agent to do, as a share of 1,200 prompts. Feature work is a distant second; tests and docs together make up about one in five.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  data: [
+    { label: 'Bug fixes', value: 32 },
+    { label: 'New features', value: 24 },
+    { label: 'Refactors', value: 13 },
+    { label: 'Tests', value: 11 },
+    { label: 'Docs', value: 10 },
+    { label: 'Setup', value: 6 },
+    { label: 'Other', value: 4 },
+  ],
+  highlight: 'Bug fixes',
+  unit: '%',
+};
+
+const H = 430; // viewBox height; the width is always 880
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+// Pick a round top for the y axis: 0 to ~max, in four or five even steps.
+function niceScale(max, count = 4) {
+  if (max <= 0) return { max: 1, ticks: [0, 1] };
+  const raw = max / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * mag;
+  const top = Math.ceil(max / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + step / 2; v += step) ticks.push(Math.round(v * 1e6) / 1e6);
+  return { max: top, ticks };
+}
+
+// A bar with rounded shoulders and a flat foot. Square bottoms sit cleaner on
+// the baseline.
+function barPath(x, top, w, h, r = 2.5) {
+  const rr = Math.min(r, h, w / 2);
+  return `M${x},${top + h} V${top + rr} Q${x},${top} ${x + rr},${top} H${x + w - rr} Q${x + w},${top} ${x + w},${top + rr} V${top + h} Z`;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const m = { l: 50, r: 16, t: 30, b: 62 };
+const plotW = W - m.l - m.r;
+const plotH = H - m.t - m.b;
+const base = H - m.b;
+
+const maxVal = Math.max(...SPEC.data.map((d) => d.value));
+const { max, ticks } = niceScale(maxVal, 4);
+const y = (v) => base - (v / max) * plotH;
+
+for (const t of ticks) {
+  if (t !== 0) el('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t), stroke: T.grid, 'stroke-width': 1 });
+  txt(m.l - 10, y(t) + 4, t + SPEC.unit, { 'text-anchor': 'end', 'font-size': 12, fill: T.muted });
+}
+el('line', { x1: m.l, x2: W - m.r, y1: base, y2: base, stroke: T.axis, 'stroke-width': 1 });
+
+const step = plotW / SPEC.data.length;
+const barW = Math.min(76, step * 0.6);
+
+SPEC.data.forEach((d, i) => {
+  const cx = m.l + step * (i + 0.5);
+  const hot = d.label === SPEC.highlight;
+  const top = y(d.value);
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  tip.textContent = `${d.label}: ${d.value}${SPEC.unit}`;
+  el('path', { d: barPath(cx - barW / 2, top, barW, base - top), fill: hot ? T.accent : T.palette[0] }, g);
+  txt(cx, top - 11, d.value + SPEC.unit, { 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: T.ink }, g);
+  txt(cx, base + 26, d.label, {
+    'text-anchor': 'middle', 'font-size': 13,
+    fill: hot ? T.ink : T.muted, 'font-weight': hot ? 600 : 400,
+  }, g);
+});
+</script>
+</body>
+</html>

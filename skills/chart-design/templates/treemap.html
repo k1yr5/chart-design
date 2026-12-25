@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Treemap · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Treemap: part-to-whole when the pieces have no natural order
+//  (sectors, budgets, file sizes). Eight to fourteen tiles is the useful
+//  range. The first tile is highlighted; the rest get colours from the
+//  palette unless you set `color` on a row.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Emissions · Illustrative',
+  title: 'One sector causes a quarter of all greenhouse gas emissions',
+  dek: 'Share of global greenhouse gas emissions by sector. Tiles are sized by their share; sample figures for layout.',
+  source: 'Illustrative data',
+  note: 'replace with your own numbers',
+  data: [
+    { label: 'Electricity', value: 25, color: 'accent' },
+    { label: 'Transport', value: 16, color: 0 },
+    { label: 'Industry', value: 15, color: 3 },
+    { label: 'Agriculture', value: 12, color: 4 },
+    { label: 'Buildings', value: 8, color: 2 },
+    { label: 'Deforestation', value: 7, color: 5 },
+    { label: 'Other', value: 6, color: 6 },
+    { label: 'Shipping', value: 4, color: 0 },
+    { label: 'Aviation', value: 4, color: 3 },
+    { label: 'Waste', value: 3, color: 2 },
+  ],
+  unit: '%',
+};
+
+const H = 492;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+function luminance(hex) {
+  const c = hex.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(c.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+const textOn = (fill) => (luminance(fill) > 0.28 ? '#1e1c19' : '#fbf8f1');
+
+function colorOf(c) {
+  if (typeof c === 'number') return T.palette[c];
+  return T[c] ?? c;
+}
+
+// Squarified treemap (Bruls, Huizing & van Wijk, 2000 — the classic one).
+// Takes values sorted biggest first, returns pixel rects inside W x H.
+function squarify(values, W, H) {
+  const total = values.reduce((s, v) => s + v, 0);
+  const unit = (W * H) / total;
+  const rest = values.map((v, i) => ({ i, v }));
+  const out = [];
+  let x = 0, y = 0, w = W, h = H;
+
+  const worst = (row, side) => {
+    const area = row.reduce((s, d) => s + d.v, 0) * unit;
+    const thick = area / side;
+    let m = 0;
+    for (const d of row) {
+      const len = (d.v * unit) / thick;
+      m = Math.max(m, thick / len, len / thick);
+    }
+    return m;
+  };
+
+  while (rest.length) {
+    const side = Math.min(w, h);
+    const row = [rest.shift()];
+    while (rest.length) {
+      const withNext = [...row, rest[0]];
+      if (worst(withNext, side) <= worst(row, side)) row.push(rest.shift());
+      else break;
+    }
+    const area = row.reduce((s, d) => s + d.v, 0) * unit;
+    const thick = area / side;
+    if (w >= h) {
+      let cy = y;
+      for (const d of row) {
+        const len = (d.v * unit) / thick;
+        out.push({ ...d, x, y: cy, w: thick, h: len });
+        cy += len;
+      }
+      x += thick;
+      w -= thick;
+    } else {
+      let cx = x;
+      for (const d of row) {
+        const len = (d.v * unit) / thick;
+        out.push({ ...d, x: cx, y, w: len, h: thick });
+        cx += len;
+      }
+      y += thick;
+      h -= thick;
+    }
+  }
+  return out;
+}
+
+// Greedy word wrap for tile labels.
+function wrap(str, maxChars) {
+  const lines = [];
+  let line = '';
+  for (const word of str.split(/\s+/)) {
+    if (line && (line + ' ' + word).length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line ? line + ' ' + word : word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const pad = 1.5;          // gap between tiles
+const rows = [...SPEC.data].sort((a, b) => b.value - a.value);
+const rects = squarify(rows.map((d) => d.value), W, H);
+
+for (const r of rects) {
+  const d = rows[r.i];
+  const fill = d.color !== undefined ? colorOf(d.color) : T.palette[r.i % T.palette.length];
+  const x = r.x + pad, y = r.y + pad, w = r.w - pad * 2, h = r.h - pad * 2;
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  tip.textContent = `${d.label}: ${d.value}${SPEC.unit}`;
+  el('rect', { x: x.toFixed(2), y: y.toFixed(2), width: w.toFixed(2), height: h.toFixed(2), rx: 3, fill }, g);
+
+  const fg = textOn(fill);
+  const lines = wrap(d.label, Math.max(4, Math.floor((w - 24) / 7.4)));
+  const valueStr = `${d.value}${SPEC.unit}`;
+  const lh = 17;
+  const blockH = lines.length * lh + 24;
+  if (w < 54 || h < 36) continue;
+  let ty = y + 22;
+  for (const line of lines) {
+    if (ty > y + h - 28) break;
+    txt(x + 13, ty, line, { 'font-size': 13.5, 'font-weight': 700, fill: fg }, g);
+    ty += lh;
+  }
+  if (blockH <= h + 2) {
+    txt(x + 13, ty + 1, valueStr, { 'font-size': 13, 'font-weight': 600, fill: fg, 'fill-opacity': 0.9 }, g);
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ranked bars · chart-design</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 56px 40px 36px; }
+  .kicker {
+    margin: 0 0 14px;
+    font-size: 11.5px; font-weight: 700; letter-spacing: .15em; text-transform: uppercase;
+    color: var(--accent);
+  }
+  .title {
+    margin: 0 0 14px;
+    font-family: var(--serif);
+    font-size: clamp(30px, 4.6vw, 43px);
+    font-weight: 700; line-height: 1.1; letter-spacing: -.012em;
+    text-wrap: balance;
+  }
+  .dek {
+    margin: 0 0 28px; max-width: 64ch;
+    font-size: 16.5px; line-height: 1.52; color: var(--muted);
+  }
+  figure { margin: 0; }
+  .plot { overflow-x: auto; }
+  svg.chart { display: block; width: 100%; min-width: 660px; height: auto; }
+  svg.chart text { font-family: var(--sans); font-variant-numeric: tabular-nums; }
+  .mark { transition: opacity .15s ease; }
+  .mark:hover { opacity: .82; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+    margin-top: 18px; padding-top: 11px; border-top: 1px solid var(--grid);
+    font-size: 12px; line-height: 1.45; color: var(--faint);
+  }
+  .credit {
+    flex: none; font-size: 10px; font-weight: 700; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--faint);
+  }
+  @media (max-width: 600px) {
+    .wrap { padding: 36px 20px 26px; }
+    .dek { font-size: 15.5px; }
+  }
+  @media print { body { background: #fff; } }
+</style>
+</head>
+<body>
+<main class="wrap" id="app"></main>
+<script>
+// ─────────────────────────────────────────────────────────────────────────────
+//  THEMES. Same two skins in every template. Add your own if you like.
+// ─────────────────────────────────────────────────────────────────────────────
+const THEMES = {
+  paper: {
+    bg: '#f3eee4', ink: '#1e1c19', muted: '#5f5a52', faint: '#7d776b',
+    grid: '#e2dbcd', axis: '#c2baab', accent: '#b8402a',
+    palette: ['#2b5a60', '#b8402a', '#c98f2e', '#566c8c', '#74854f', '#875a76', '#9a8672'],
+    up: '#2c6a4f', down: '#b0432f',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+  graphite: {
+    bg: '#15171b', ink: '#ebe6db', muted: '#a8a296', faint: '#7d7970',
+    grid: '#272b31', axis: '#3c4149', accent: '#e37a55',
+    palette: ['#6fb0b6', '#e37a55', '#dcae58', '#8ba0c4', '#a3b676', '#bd8dab', '#b09d86'],
+    up: '#63bd8d', down: '#e27e69',
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+  },
+};
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  EDIT THIS. Ranked horizontal bars: best when names are long or the list
+//  runs past seven items. Sort descending, highlight at most one row.
+// ─────────────────────────────────────────────────────────────────────────────
+const SPEC = {
+  theme: 'paper',
+  kicker: 'Regional sales · FY2024',
+  title: 'The West outsells the Gulf five to one',
+  dek: 'Revenue by region in fiscal 2024, in millions of dollars. The four smallest regions together still sell less than the West alone.',
+  source: 'Illustrative data',
+  note: 'the same twelve numbers as the chart on the left, drawn properly',
+  data: [
+    { label: 'West', value: 64.0 },
+    { label: 'North', value: 48.2 },
+    { label: 'Central', value: 41.9 },
+    { label: 'Pacific', value: 38.7 },
+    { label: 'Northeast', value: 33.4 },
+    { label: 'South', value: 31.5 },
+    { label: 'Mountain', value: 27.1 },
+    { label: 'East', value: 22.8 },
+    { label: 'Atlantic', value: 21.3 },
+    { label: 'Midwest', value: 16.8 },
+    { label: 'Gulf', value: 12.4 },
+    { label: 'Plains', value: 9.6 },
+  ],
+  highlight: 'West',
+  digits: 1,
+};
+
+const H = 486;
+
+// ── theme + page chrome ──────────────────────────────────────────────────────
+const query = new URLSearchParams(location.search);
+const T = THEMES[query.get('theme') || SPEC.theme] || THEMES.paper;
+const root = document.documentElement;
+for (const k of ['bg', 'ink', 'muted', 'faint', 'grid', 'axis', 'accent', 'sans', 'serif']) {
+  root.style.setProperty('--' + k, T[k]);
+}
+document.title = SPEC.title + ' · chart-design';
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const footer = [SPEC.source, SPEC.note].filter(Boolean).map(esc).join(' · ');
+
+document.getElementById('app').innerHTML = `
+  <header>
+    <p class="kicker">${esc(SPEC.kicker)}</p>
+    <h1 class="title">${esc(SPEC.title)}</h1>
+    <p class="dek">${esc(SPEC.dek)}</p>
+  </header>
+  <figure>
+    <div class="plot">
+      <svg id="chart" class="chart" viewBox="0 0 880 ${H}" role="img" aria-label="${esc(SPEC.title)}"></svg>
+    </div>
+    <figcaption class="foot">
+      <span>${footer}</span>
+      ${SPEC.credit === false ? '' : '<span class="credit">chart-design</span>'}
+    </figcaption>
+  </figure>`;
+
+// ── tiny SVG helpers ─────────────────────────────────────────────────────────
+const svg = document.getElementById('chart');
+const NS = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs = {}, parent = svg) => {
+  const node = document.createElementNS(NS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  parent.appendChild(node);
+  return node;
+};
+const txt = (x, y, str, attrs = {}, parent = svg) => {
+  const node = el('text', { x, y, ...attrs }, parent);
+  node.textContent = str;
+  return node;
+};
+
+// Horizontal bar with a rounded end, flat where it starts.
+function hbarPath(x, top, w, h, r = 2.5) {
+  const rr = Math.min(r, w, h / 2);
+  return `M${x},${top} H${x + w - rr} Q${x + w},${top} ${x + w},${top + rr} V${top + h - rr} Q${x + w},${top + h} ${x + w - rr},${top + h} H${x} Z`;
+}
+
+// ── draw ─────────────────────────────────────────────────────────────────────
+const W = 880;
+const x0 = 162;            // where bars start, leaving room for names on the left
+const xMax = W - 62;       // leave a little air for the value label
+const padTop = 8;
+const rows = SPEC.data.length;
+const rowH = (H - padTop - 10) / rows;
+const barH = Math.min(25, rowH * 0.56);
+const maxVal = Math.max(...SPEC.data.map((d) => d.value));
+const x = (v) => x0 + (v / maxVal) * (xMax - x0);
+
+el('line', { x1: x0, x2: x0, y1: padTop, y2: H - 10, stroke: T.axis, 'stroke-width': 1 });
+
+SPEC.data.forEach((d, i) => {
+  const cy = padTop + rowH * (i + 0.5);
+  const hot = d.label === SPEC.highlight;
+  const end = x(d.value);
+  const g = el('g', { class: 'mark' });
+  const tip = el('title', {}, g);
+  tip.textContent = `${d.label}: ${d.value.toFixed(SPEC.digits)}`;
+
+  txt(x0 - 14, cy + 4.5, d.label, {
+    'text-anchor': 'end', 'font-size': 13.5,
+    fill: T.ink, 'font-weight': hot ? 600 : 400,
+  }, g);
+  el('path', { d: hbarPath(x0, cy - barH / 2, end - x0, barH), fill: hot ? T.accent : T.palette[0] }, g);
+  txt(end + 9, cy + 4.5, d.value.toFixed(SPEC.digits), {
+    'font-size': 13.5, 'font-weight': 700, fill: T.ink,
+  }, g);
+});
+</script>
+</body>
+</html>
