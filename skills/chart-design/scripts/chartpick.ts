@@ -300,6 +300,15 @@ interface Period {
   label: string;
 }
 
+// Date.UTC rolls impossible days over (Feb 31 becomes Mar 2, Apr 31 becomes
+// May 1), which silently moves a typo to the wrong spot on the x axis. Round-
+// trip the parts and refuse anything that is not a real calendar day.
+function realDay(y: number, mo: number, d: number): boolean {
+  if (mo < 1 || mo > 12 || d < 1) return false;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+
 function parsePeriod(raw: string, yearHint: boolean): Period | null {
   const s = raw.trim();
   if (!s) return null;
@@ -308,7 +317,7 @@ function parsePeriod(raw: string, yearHint: boolean): Period | null {
   // 2024-01-15 / 2024/1/5 / 2024.01.15
   if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/))) {
     const y = +m[1], mo = +m[2], d = +m[3];
-    if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+    if (!realDay(y, mo, d)) return null;
     return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
   }
   // 15/01/2024 or 1/5/2024 (day and month are guessed if both could be either)
@@ -316,7 +325,7 @@ function parsePeriod(raw: string, yearHint: boolean): Period | null {
     let a = +m[1], b = +m[2];
     const y = +m[3];
     if (a > 12) [a, b] = [b, a];
-    if (a < 1 || a > 12 || b < 1 || b > 31) return null;
+    if (!realDay(y, a, b)) return null;
     return { t: Date.UTC(y, a - 1, b), granularity: 'day', label: s };
   }
   // 2024-01 / 2024/1
@@ -344,14 +353,14 @@ function parsePeriod(raw: string, yearHint: boolean): Period | null {
   if ((m = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/))) {
     const mo = MONTHS[m[1].toLowerCase()];
     const d = +m[2], y = +m[3];
-    if (mo && d >= 1 && d <= 31) return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
+    if (mo && realDay(y, mo, d)) return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
     return null;
   }
   // 15 Jan 2024 / 15 January, 2024
   if ((m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})$/))) {
     const mo = MONTHS[m[2].toLowerCase()];
     const d = +m[1], y = +m[3];
-    if (mo && d >= 1 && d <= 31) return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
+    if (mo && realDay(y, mo, d)) return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
     return null;
   }
   // Jan 2024 / January-2024
