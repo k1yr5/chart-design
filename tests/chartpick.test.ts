@@ -111,6 +111,10 @@ test('parsePeriod reads the usual date shapes', () => {
   assert.equal(parsePeriod('2024 Q3', false)?.granularity, 'quarter');
   assert.equal(parsePeriod('Q1 2024', false)?.granularity, 'quarter');
   assert.equal(parsePeriod('Jan 2024', false)?.granularity, 'month');
+  assert.equal(parsePeriod('Jan 15, 2024', false)?.granularity, 'day');
+  assert.equal(parsePeriod('January 15, 2024', false)?.granularity, 'day');
+  assert.equal(parsePeriod('15 Jan 2024', false)?.granularity, 'day');
+  assert.equal(parsePeriod('Jan 32, 2024', false), null);
   assert.equal(parsePeriod('15/01/2024', false)?.granularity, 'day');
   // a bare four-digit number is only a year when the header hints at time
   assert.equal(parsePeriod('2024', false), null);
@@ -279,6 +283,20 @@ test('accounting negatives in a currency column still read as numbers', () => {
   assert.equal(profit.kind, 'number');
   assert.equal(profit.min, -1200);
   assert.equal(r.primary.template, 'templates/bar-diverging.html');
+});
+
+test('month-name dates with a day (Jan 15, 2024) read as dates, not groups', () => {
+  const f = temp(
+    'us-dates.csv',
+    'Date,Revenue\n"Jan 15, 2024",1200\n"Feb 15, 2024",1350\n"Mar 15, 2024",1500\n"Apr 15, 2024",1600\n"May 15, 2024",1750\n',
+  );
+  const r = pick([f]);
+  const date = r.columns.find((c: { name: string }) => c.name === 'Date');
+  assert.equal(date.kind, 'date');
+  assert.equal(date.granularity, 'day');
+  assert.equal(date.first, 'Jan 15, 2024');
+  assert.equal(date.last, 'May 15, 2024');
+  assert.equal(r.primary.template, 'templates/line.html');
 });
 
 // ── CLI manners ──────────────────────────────────────────────────────────────

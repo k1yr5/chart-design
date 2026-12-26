@@ -67,8 +67,9 @@ Input
   objects, or { "columns": [...], "rows": [[...]] }. Use "-" to read stdin.
 
 How it reads columns
-  Dates: 2024-01-15, 2024-01, 2024 Q3, Jan 2024, and plain years when the
-  column is called year / period / time. Numbers may carry $ € £ ¥ ₺ or %.
+  Dates: 2024-01-15, 2024-01, 2024 Q3, Jan 2024, Jan 15, 2024, 15 Jan 2024,
+  and plain years when the column is called year / period / time. Numbers may
+  carry $ € £ ¥ ₺ or %.
   Everything else is a category, unless it is unique per row (then it is an
   id and gets ignored).`;
 
@@ -338,6 +339,20 @@ function parsePeriod(raw: string, yearHint: boolean): Period | null {
     const y = +m[1], w = +m[2];
     if (w < 1 || w > 53) return null;
     return { t: Date.UTC(y, 0, 1 + (w - 1) * 7), granularity: 'week', label: s };
+  }
+  // Jan 15, 2024 / January 15 2024 / Jan. 15th, 2024
+  if ((m = s.match(/^([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/))) {
+    const mo = MONTHS[m[1].toLowerCase()];
+    const d = +m[2], y = +m[3];
+    if (mo && d >= 1 && d <= 31) return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
+    return null;
+  }
+  // 15 Jan 2024 / 15 January, 2024
+  if ((m = s.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})$/))) {
+    const mo = MONTHS[m[2].toLowerCase()];
+    const d = +m[1], y = +m[3];
+    if (mo && d >= 1 && d <= 31) return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
+    return null;
   }
   // Jan 2024 / January-2024
   if ((m = s.match(/^([A-Za-z]{3,9})[-/\s]+(\d{4})$/))) {
