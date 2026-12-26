@@ -263,11 +263,20 @@ function parseNumber(raw: string): { v: number; pct: boolean } | null {
     pct = true;
     s = s.slice(0, -1).trim();
   }
-  s = s.replace(/^[$€£¥₺]\s*/, '').replace(/\s*[$€£¥₺]$/, '');
+  const dropCurrency = (x: string) => x.replace(/^[$€£¥₺]\s*/, '').replace(/\s*[$€£¥₺]$/, '');
+  // Accounting negatives put the amount in parentheses, and the currency
+  // symbol can sit outside or inside them: (1,200), (£1,200), ($1,200).
   let neg = false;
+  s = dropCurrency(s);
   if (/^\(.*\)$/.test(s)) {
     neg = true;
-    s = s.slice(1, -1);
+    s = dropCurrency(s.slice(1, -1).trim());
+  }
+  // A sign can come before or after the symbol: -$5, $-5, -$ 5.
+  let sign = 1;
+  if (/^[-+]/.test(s)) {
+    sign = s[0] === '-' ? -1 : 1;
+    s = dropCurrency(s.slice(1).trim());
   }
   // Thousands separators and stray spaces go; "1,5" becomes 15, which is the
   // price of not guessing locales. Use a dot for decimals.
@@ -275,7 +284,7 @@ function parseNumber(raw: string): { v: number; pct: boolean } | null {
   if (!/^[-+]?(\d+(\.\d+)?|\.\d+)([eE][-+]?\d+)?$/.test(s)) return null;
   const v = Number(s);
   if (!Number.isFinite(v)) return null;
-  return { v: neg ? -v : v, pct };
+  return { v: (neg ? -sign : sign) * v, pct };
 }
 
 const MONTHS: Record<string, number> = {

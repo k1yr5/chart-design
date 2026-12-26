@@ -95,6 +95,11 @@ test('parseNumber handles currency, percent, accounting negatives and refuses da
   assert.deepEqual(parseNumber('12%'), { v: 12, pct: true });
   assert.deepEqual(parseNumber('(1,200)'), { v: -1200, pct: false });
   assert.deepEqual(parseNumber('-3.5'), { v: -3.5, pct: false });
+  assert.deepEqual(parseNumber('($1,200)'), { v: -1200, pct: false });
+  assert.deepEqual(parseNumber('-$5'), { v: -5, pct: false });
+  assert.deepEqual(parseNumber('$-5'), { v: -5, pct: false });
+  assert.deepEqual(parseNumber('($ 1,200.50)'), { v: -1200.5, pct: false });
+  assert.deepEqual(parseNumber('£(1,200)'), { v: -1200, pct: false });
   assert.equal(parseNumber('2024-01'), null);
   assert.equal(parseNumber('hello'), null);
   assert.equal(parseNumber(''), null);
@@ -265,6 +270,15 @@ test('quoted fields with commas and missing cells do not break column reading', 
   const r = pick([f]);
   assert.equal(r.primary.template, 'templates/bar.html');
   assert.ok(r.rules.some((x: string) => x.includes('missing value')));
+});
+
+test('accounting negatives in a currency column still read as numbers', () => {
+  const f = temp('pnl.csv', 'region,profit\nNorth,"($1,200)"\nSouth,$800\nEast,-$450\nWest,$1,050\n');
+  const r = pick([f]);
+  const profit = r.columns.find((c: { name: string }) => c.name === 'profit');
+  assert.equal(profit.kind, 'number');
+  assert.equal(profit.min, -1200);
+  assert.equal(r.primary.template, 'templates/bar-diverging.html');
 });
 
 // ── CLI manners ──────────────────────────────────────────────────────────────
