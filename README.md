@@ -104,7 +104,7 @@ Keep in mind
     the values the reader should leave with.
 ```
 
-It handles dates (`2024-01`, `2024 Q3`, `Jan 2024`, `2025-W07`), years, currencies and percentages, quoted CSV fields, wide tables (`country, 2021, 2022, …`), missing cells, JSON arrays and `{columns, rows}` objects. `--intent share`, `rank`, `deviation`, `funnel` and friends nudge it when the data alone can't tell what you want to say. `--json` gives the same advice to an agent.
+It handles dates (`2024-01`, `2024 Q3`, `Jan 2024`, `2025-W07`, `2024-01-15T10:30:00Z`), years, currencies and percentages, quoted CSV fields, wide tables (`country, 2021, 2022, …`), missing cells, JSON arrays and `{columns, rows}` objects. `--intent share`, `rank`, `deviation`, `funnel` and friends nudge it when the data alone can't tell what you want to say. `--json` gives the same advice to an agent.
 
 ```bash
 node skills/chart-design/scripts/chartpick.ts data.csv            # or: bun …
