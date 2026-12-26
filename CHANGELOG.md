@@ -2,6 +2,16 @@
 
 Newest first. Versions follow the plugin manifest; the templates are meant to be copied, so breaking changes are noted loudly.
 
+## [Unreleased]
+
+### Fixed
+
+- `chartpick` reads accounting negatives that carry a currency symbol, including `(1,200)`, `($1,200)` and `-$5`; they used to fall through as categories.
+- `chartpick` reads month-name dates such as `Jan 15, 2024` and `15 Jan 2024` as dates instead of groups.
+- `chartpick` rejects impossible calendar days like `2024-02-31` instead of letting `Date.UTC` roll them into March.
+- `chartpick` reads ISO timestamps such as `2024-01-15T10:30:00Z`, with optional fractional seconds and `Z` / `+02:00` / `-0500` offsets, as dates instead of treating the column as categories.
+- The test suite in `tests/chartpick.test.ts` is now 34 checks (up from 30), covering the parser fixes above.
+
 ## 1.0.0 — 2026-12-25
 
 First public version. Twenty-five templates, one chooser, one opinionated house style.
