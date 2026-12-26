@@ -105,6 +105,21 @@ test('parseNumber handles currency, percent, accounting negatives and refuses da
   assert.equal(parseNumber(''), null);
 });
 
+test('parseNumber rejects doubled signs and signed amounts inside parentheses', () => {
+  // These used to strip one sign and let the regex accept the second, so "--5" read as +5.
+  assert.equal(parseNumber('--5'), null);
+  assert.equal(parseNumber('++5'), null);
+  assert.equal(parseNumber('+-5'), null);
+  assert.equal(parseNumber('- -5'), null);
+  assert.equal(parseNumber('$- -5'), null);
+  assert.equal(parseNumber('(-5)'), null);
+  assert.equal(parseNumber('(-$5)'), null);
+  // A single explicit sign still works on its own.
+  assert.deepEqual(parseNumber('-5'), { v: -5, pct: false });
+  assert.deepEqual(parseNumber('+5'), { v: 5, pct: false });
+  assert.deepEqual(parseNumber('-12.5%'), { v: -12.5, pct: true });
+});
+
 test('parsePeriod reads the usual date shapes', () => {
   assert.equal(parsePeriod('2024-01-15', false)?.granularity, 'day');
   assert.equal(parsePeriod('2024-01', false)?.granularity, 'month');
