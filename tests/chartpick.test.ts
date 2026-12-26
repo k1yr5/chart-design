@@ -379,6 +379,16 @@ test('bad --intent is rejected with the list of valid ones', () => {
   assert.match(r.stderr, /--intent must be one of/);
 });
 
+test('unknown short options are rejected instead of being read as file names', () => {
+  const single = run(['-x']);
+  assert.equal(single.status, 2);
+  assert.match(single.stderr, /unknown option -x/);
+
+  const mixed = run(['-j', join(EXAMPLES, 'sectors.tsv')]);
+  assert.equal(mixed.status, 2);
+  assert.match(mixed.stderr, /unknown option -j/);
+});
+
 test('prose output carries the headline, the template and the rules', () => {
   const r = run([join(EXAMPLES, 'sales-by-region.csv')]);
   assert.equal(r.status, 0);

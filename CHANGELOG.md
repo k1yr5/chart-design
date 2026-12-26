@@ -10,7 +10,8 @@ Newest first. Versions follow the plugin manifest; the templates are meant to be
 - `chartpick` reads month-name dates such as `Jan 15, 2024` and `15 Jan 2024` as dates instead of groups.
 - `chartpick` rejects impossible calendar days like `2024-02-31` instead of letting `Date.UTC` roll them into March.
 - `chartpick` reads ISO timestamps such as `2024-01-15T10:30:00Z`, with optional fractional seconds and `Z` / `+02:00` / `-0500` offsets, as dates instead of treating the column as categories.
-- The test suite in `tests/chartpick.test.ts` is now 34 checks (up from 30), covering the parser fixes above.
+- `chartpick` rejects unknown short options such as `-x` or `-j` with `unknown option -x. Try --help.` instead of looking for a data file with that name; a lone `-` still reads from stdin.
+- The test suite in `tests/chartpick.test.ts` is now 35 checks (up from 30), covering the parser fixes above.
 
 ## 1.0.0 — 2026-12-25
 

@@ -1205,7 +1205,7 @@ function main(argv: string[]): number {
       }
       continue;
     }
-    if (a.startsWith('--')) {
+    if (a.startsWith('-') && a !== '-') {
       console.error(`chartpick: unknown option ${a}. Try --help.`);
       return 2;
     }
