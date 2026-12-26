@@ -274,16 +274,18 @@ function parseNumber(raw: string): { v: number; pct: boolean } | null {
     neg = true;
     s = dropCurrency(s.slice(1, -1).trim());
   }
-  // A sign can come before or after the symbol: -$5, $-5, -$ 5.
+  // A sign can come before or after the symbol: -$5, $-5, -$ 5. Only one:
+  // a second sign ("--5") or a sign inside parentheses ("(-5)") is a typo.
   let sign = 1;
   if (/^[-+]/.test(s)) {
+    if (neg) return null;
     sign = s[0] === '-' ? -1 : 1;
     s = dropCurrency(s.slice(1).trim());
   }
   // Thousands separators and stray spaces go; "1,5" becomes 15, which is the
   // price of not guessing locales. Use a dot for decimals.
   s = s.replace(/[,\s_]/g, '');
-  if (!/^[-+]?(\d+(\.\d+)?|\.\d+)([eE][-+]?\d+)?$/.test(s)) return null;
+  if (!/^(\d+(\.\d+)?|\.\d+)([eE][-+]?\d+)?$/.test(s)) return null;
   const v = Number(s);
   if (!Number.isFinite(v)) return null;
   return { v: (neg ? -sign : sign) * v, pct };
