@@ -320,6 +320,32 @@ test('impossible calendar days are rejected instead of rolling into the next mon
   assert.equal(date.last, '2024-07-31');
 });
 
+test('ISO timestamps read as dates and keep their time-of-day order', () => {
+  // parsePeriod: the instant keeps the time of day and normalizes the zone to UTC.
+  assert.equal(parsePeriod('2024-01-15T10:30:00Z', false)?.granularity, 'day');
+  assert.equal(parsePeriod('2024-01-15T10:30:00Z', false)?.t, Date.UTC(2024, 0, 15, 10, 30));
+  assert.equal(parsePeriod('2024-01-15 10:30', false)?.t, Date.UTC(2024, 0, 15, 10, 30));
+  assert.equal(parsePeriod('2024-01-15T10:30:00.250Z', false)?.t, Date.UTC(2024, 0, 15, 10, 30, 0, 250));
+  assert.equal(parsePeriod('2024-01-15T10:30:00+02:00', false)?.t, Date.UTC(2024, 0, 15, 8, 30));
+  assert.equal(parsePeriod('2024-01-15T10:30:00-0500', false)?.t, Date.UTC(2024, 0, 15, 15, 30));
+  assert.equal(parsePeriod('2024-02-31T10:00:00Z', false), null);
+  assert.equal(parsePeriod('2024-01-15T24:00:00Z', false), null);
+  assert.equal(parsePeriod('2024-01-15T10:30:00+25:00', false), null);
+
+  // A timestamp column is a time axis, not ten groups: line chart, not ranked bars.
+  const f = temp(
+    'events.csv',
+    'timestamp,signups\n2024-01-15T10:30:00Z,120\n2024-01-16T10:30:00Z,135\n2024-01-17T10:30:00Z,128\n2024-01-18T10:30:00Z,150\n2024-01-19T10:30:00Z,162\n2024-01-20T10:30:00Z,170\n',
+  );
+  const r = pick([f]);
+  const ts = r.columns.find((c: { name: string }) => c.name === 'timestamp');
+  assert.equal(ts.kind, 'date');
+  assert.equal(ts.granularity, 'day');
+  assert.equal(ts.first, '2024-01-15T10:30:00Z');
+  assert.equal(ts.last, '2024-01-20T10:30:00Z');
+  assert.equal(r.primary.template, 'templates/line.html');
+});
+
 // ── CLI manners ──────────────────────────────────────────────────────────────
 
 test('--help and --list exit cleanly', () => {

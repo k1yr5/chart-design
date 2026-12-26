@@ -320,6 +320,24 @@ function parsePeriod(raw: string, yearHint: boolean): Period | null {
     if (!realDay(y, mo, d)) return null;
     return { t: Date.UTC(y, mo - 1, d), granularity: 'day', label: s };
   }
+  // 2024-01-15T10:30:00Z / 2024-01-15 10:30 / 2024-01-15T10:30:00.250+02:00
+  // Timestamps are dates with a time of day: keep the instant so rows stay in
+  // order, and treat the column as daily. Z, +02:00 and -0500 shift the instant
+  // to UTC; a value with no zone is read as UTC.
+  if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[T ](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?\s?(Z|[+-]\d{2}:?\d{2})?$/i))) {
+    const y = +m[1], mo = +m[2], d = +m[3];
+    const hh = +m[4], mi = +m[5], ss = +(m[6] ?? 0);
+    if (!realDay(y, mo, d) || hh > 23 || mi > 59 || ss > 59) return null;
+    let t = Date.UTC(y, mo - 1, d, hh, mi, ss);
+    if (m[7]) t += Math.floor(Number('0.' + m[7]) * 1000);
+    if (m[8] && m[8].toUpperCase() !== 'Z') {
+      const digits = m[8].slice(1).replace(':', '');
+      const offHours = +digits.slice(0, 2), offMins = +digits.slice(2);
+      if (offHours > 23 || offMins > 59) return null;
+      t -= (m[8][0] === '-' ? -1 : 1) * (offHours * 60 + offMins) * 60000;
+    }
+    return { t, granularity: 'day', label: s };
+  }
   // 15/01/2024 or 1/5/2024 (day and month are guessed if both could be either)
   if ((m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) {
     let a = +m[1], b = +m[2];
