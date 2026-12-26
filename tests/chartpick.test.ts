@@ -299,6 +299,27 @@ test('month-name dates with a day (Jan 15, 2024) read as dates, not groups', () 
   assert.equal(r.primary.template, 'templates/line.html');
 });
 
+test('impossible calendar days are rejected instead of rolling into the next month', () => {
+  assert.equal(parsePeriod('2024-02-31', false), null);
+  assert.equal(parsePeriod('2023-02-29', false), null);
+  assert.equal(parsePeriod('2024-04-31', false), null);
+  assert.equal(parsePeriod('Feb 30, 2024', false), null);
+  assert.equal(parsePeriod('31 Apr 2024', false), null);
+  assert.equal(parsePeriod('31/02/2024', false), null);
+  // the real leap day still parses
+  assert.equal(parsePeriod('2024-02-29', false)?.granularity, 'day');
+  // one bad row in a date column becomes a missing cell, not a March point
+  const f = temp(
+    'bad-day.csv',
+    'Date,Revenue\n2024-01-31,10\n2024-02-29,11\n2024-03-31,14\n2024-04-30,16\n2024-05-31,19\n2024-06-30,21\n2024-07-31,23\n2024-02-31,12\n',
+  );
+  const r = pick([f]);
+  const date = r.columns.find((c: { name: string }) => c.name === 'Date');
+  assert.equal(date.kind, 'date');
+  assert.equal(date.first, '2024-01-31');
+  assert.equal(date.last, '2024-07-31');
+});
+
 // ── CLI manners ──────────────────────────────────────────────────────────────
 
 test('--help and --list exit cleanly', () => {
