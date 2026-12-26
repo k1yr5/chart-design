@@ -67,9 +67,10 @@ Input
   objects, or { "columns": [...], "rows": [[...]] }. Use "-" to read stdin.
 
 How it reads columns
-  Dates: 2024-01-15, 2024-01, 2024 Q3, Jan 2024, Jan 15, 2024, 15 Jan 2024,
-  and plain years when the column is called year / period / time. Numbers may
-  carry $ € £ ¥ ₺ or %.
+  Dates: 2024-01-15, 2024-01-15T10:30:00Z, 2024-01, 2024 Q3, Jan 2024,
+  Jan 15, 2024, 15 Jan 2024, and plain years when the column is called
+  year / period / time. Numbers may carry $ € £ ¥ ₺ or %, and accounting
+  negatives like (1,200) or ($1,200) read as negative.
   Everything else is a category, unless it is unique per row (then it is an
   id and gets ignored).`;
 
